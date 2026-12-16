@@ -3,6 +3,15 @@ src=$(realpath "$(dirname "$0")")
 mkdir -p probe
 dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
+rpm=/remoteproc/glink-edge/rpm-requests
+test "$(fdtget "$dtb" /soc@0/clock-controller@1400000 compatible)" = qcom,gcc-sm6225
+test "$(fdtget "$dtb" /soc@0/pinctrl@500000 compatible)" = qcom,sm6225-tlmm
+test "$(fdtget "$dtb" "$rpm/clock-controller" compatible)" = 'qcom,rpmcc-sm6115 qcom,rpmcc'
+test "$(fdtget "$dtb" "$rpm/regulators-0" compatible)" = qcom,rpm-pm6125-regulators
+"${CROSS_COMPILE}nm" vmlinux > verify-symbols.txt
+for symbol in gcc_sm6225_probe sm6225_tlmm_probe; do
+ grep -E " [tT] $symbol$" verify-symbols.txt
+done
 test "$(make -s kernelrelease)" = 6.18.0-spes-probe
 grep -qx '# CONFIG_BLOCK is not set' .config
 "${CROSS_COMPILE}gcc" -nostdlib -static -Wl,--build-id=none -o probe-init "$src/init.S"

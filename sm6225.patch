@@ -1,0 +1,47 @@
+--- a/drivers/clk/qcom/Kconfig
++++ b/drivers/clk/qcom/Kconfig
+@@ -1175,6 +1175,11 @@
+ 	  Say Y if you want to use peripheral devices such as UART, SPI,
+ 	  I2C, USB, SD/UFS, PCIe, etc.
+ 
++config SM_GCC_6225
++	tristate "Qualcomm SM6225 Global Clock Controller"
++	depends on ARM64 || COMPILE_TEST
++	select QCOM_GDSC
++
+ config SM_GCC_6115
+ 	tristate "SM6115 and SM4250 Global Clock Controller"
+ 	depends on ARM64 || COMPILE_TEST
+--- a/drivers/clk/qcom/Makefile
++++ b/drivers/clk/qcom/Makefile
+@@ -148,6 +148,7 @@
+ obj-$(CONFIG_SM_DISPCC_8750) += dispcc-sm8750.o
+ obj-$(CONFIG_SM_DISPCC_MILOS) += dispcc-milos.o
+ obj-$(CONFIG_SM_GCC_4450) += gcc-sm4450.o
++obj-$(CONFIG_SM_GCC_6225) += gcc-sm6225.o
+ obj-$(CONFIG_SM_GCC_6115) += gcc-sm6115.o
+ obj-$(CONFIG_SM_GCC_6125) += gcc-sm6125.o
+ obj-$(CONFIG_SM_GCC_6350) += gcc-sm6350.o
+--- a/drivers/pinctrl/qcom/Kconfig.msm
++++ b/drivers/pinctrl/qcom/Kconfig.msm
+@@ -341,6 +341,10 @@
+ 	 Qualcomm Technologies Inc TLMM block found on the Qualcomm
+ 	 Technologies Inc SM4450 platform.
+ 
++config PINCTRL_SM6225
++	tristate "Qualcomm SM6225 TLMM pin controller"
++	depends on ARM64 || COMPILE_TEST
++
+ config PINCTRL_SM6115
+ 	tristate "Qualcomm Technologies Inc SM6115,SM4250 pin controller driver"
+ 	depends on ARM64 || COMPILE_TEST
+--- a/drivers/pinctrl/qcom/Makefile
++++ b/drivers/pinctrl/qcom/Makefile
+@@ -53,6 +53,7 @@
+ obj-$(CONFIG_PINCTRL_SDX75) += pinctrl-sdx75.o
+ obj-$(CONFIG_PINCTRL_SM4250_LPASS_LPI) += pinctrl-sm4250-lpass-lpi.o
+ obj-$(CONFIG_PINCTRL_SM4450) += pinctrl-sm4450.o
++obj-$(CONFIG_PINCTRL_SM6225) += pinctrl-sm6225.o
+ obj-$(CONFIG_PINCTRL_SM6115) += pinctrl-sm6115.o
+ obj-$(CONFIG_PINCTRL_SM6115_LPASS_LPI) += pinctrl-sm6115-lpass-lpi.o
+ obj-$(CONFIG_PINCTRL_SM6125) += pinctrl-sm6125.o

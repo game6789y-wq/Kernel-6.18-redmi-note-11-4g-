@@ -11,9 +11,10 @@ jobs:
       - name: Install build and test dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential gcc-aarch64-linux-gnu flex bison bc libelf-dev libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates xz-utils qemu-system-arm git
+          apt-get install -y --no-install-recommends build-essential patch gcc-aarch64-linux-gnu flex bison bc libelf-dev libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates xz-utils qemu-system-arm git
       - name: Fetch the precise SHA-256 commit
         run: |
+          git config --global --add safe.directory "$(pwd -P)"
           git init --object-format=sha256
           git fetch --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
           git checkout --detach FETCH_HEAD

@@ -3,3 +3,5 @@ a15cfcf0d190ade7d8aca805475048cc4711510bb82d9ab338c8d46857ce51b6  arch/arm64/boo
 b1b65f006a18ced67e935457933c440f5391ea7f5ad2af1abe692dd095af59b3  include/dt-bindings/clock/qcom,dispcc-sm6225.h
 644f7d830b606d1668af551860a41bf7e880ba3f4acb1b7818679eb8065670de  include/dt-bindings/clock/qcom,gcc-sm6225.h
 0a860fa5c7299e579bf7daf079646e4ebfae6d3b9e03c8c994167fbb70ec3c41  include/dt-bindings/clock/qcom,sm6225-gpucc.h
+0bb9681f2f260a60afe97b2635c01994c234650fc906c5738279b1b30ef128ca  drivers/clk/qcom/gcc-sm6225.c
+746833758db72a6765f8b353a418c01b9bb09827ce3094bbcfb4984b8e462ada  drivers/pinctrl/qcom/pinctrl-sm6225.c
