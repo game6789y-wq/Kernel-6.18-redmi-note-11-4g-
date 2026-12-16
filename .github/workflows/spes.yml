@@ -1,0 +1,15 @@
+name: Spes 6.18 source check
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz | tar -xJ
+          cd linux-6.18
+          make kernelversion
+          git ls-remote https://gitlab.com/sm6225-mainline/linux.git 'refs/heads/*' || true
+          git ls-remote https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline.git 'refs/tags/*6.18*'
+          grep -iE 'sm6225|spes' arch/arm64/boot/dts/qcom/Makefile || echo 'Board backport required'
