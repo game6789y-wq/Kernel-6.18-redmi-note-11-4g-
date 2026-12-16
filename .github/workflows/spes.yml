@@ -4,6 +4,12 @@ permissions:
   contents: read
 jobs:
   probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [diagnostic-only, io-check]
+    env:
+      PROFILE: ${{ matrix.profile }}
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 40
@@ -23,6 +29,6 @@ jobs:
         run: bash build.sh
       - uses: actions/upload-artifact@v6
         with:
-          name: spes-6.18-diagnostic-only
+          name: spes-6.18-${{ matrix.profile }}
           path: linux-6.18/probe/
           if-no-files-found: error

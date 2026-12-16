@@ -5,10 +5,22 @@ required=(
  RPMSG_QCOM_GLINK_RPM QCOM_SMD_RPM QCOM_CLK_SMD_RPM QCOM_RPMPD
  REGULATOR REGULATOR_QCOM_SMD_RPM COMMON_CLK_QCOM SM_GCC_6225 PINCTRL_SM6225
 )
+if [[ $PROFILE == io-check ]]; then
+ required+=(
+  IOMMU_SUPPORT ARM_SMMU ARM_SMMU_QCOM INTERCONNECT INTERCONNECT_QCOM
+  INTERCONNECT_QCOM_SM6115 BLOCK SCSI SCSI_UFSHCD SCSI_UFSHCD_PLATFORM
+  SCSI_UFS_QCOM PHY_QCOM_QMP_UFS USB_SUPPORT USB_GADGET USB_DWC3
+  USB_DWC3_GADGET USB_DWC3_QCOM PHY_QCOM_USB_SNPS_FEMTO_V2
+  USB_CONFIGFS USB_CONFIGFS_F_FS
+ )
+ scripts/config -d BLK_DEV_SD -d CHR_DEV_SG
+fi
 for opt in PRINTK BUG KALLSYMS ARCH_QCOM MULTIUSER POSIX_TIMERS HIGH_RES_TIMERS FUTEX SHMEM TMPFS DEVTMPFS DEVTMPFS_MOUNT BLK_DEV_INITRD RD_GZIP BINFMT_ELF BINFMT_SCRIPT PROC_FS SYSFS TTY VT VT_CONSOLE HW_CONSOLE UNIX98_PTYS FB FB_SIMPLE FRAMEBUFFER_CONSOLE LOGO FONT_8x16 FONT_8x8 ARM_PSCI_FW POWER_RESET QCOM_SCM "${required[@]}" PINCTRL PINCTRL_MSM GPIOLIB SMP SERIAL_AMBA_PL011 SERIAL_AMBA_PL011_CONSOLE IKCONFIG IKCONFIG_PROC; do
  scripts/config -e "$opt"
 done
-scripts/config --set-str LOCALVERSION '-spes-probe' --set-str CMDLINE 'console=tty0 console=ttyAMA0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=30' -e CMDLINE_FORCE --set-val NR_CPUS 8
+suffix=probe
+if [[ $PROFILE == io-check ]]; then suffix=io-check; fi
+scripts/config --set-str LOCALVERSION "-spes-$suffix" --set-str CMDLINE 'console=tty0 console=ttyAMA0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=30' -e CMDLINE_FORCE --set-val NR_CPUS 8
 make olddefconfig
 for opt in "${required[@]}" QCOM_GDSC; do
  grep -qx "CONFIG_$opt=y" .config || { echo "Missing built-in $opt" >&2; exit 1; }
