@@ -1,1 +1,41 @@
-# Kernel-6.18-redmi-note-11-4g-
+# Redmi Note 11 4G (spes) • Linux 6.18 bring-up
+
+**Diagnostic images only. Do not flash these over Android or recovery.**
+The target is Xiaomi spes with the SM5602 device tree. Battery variant,
+bootloader behavior, panel and memory reservations have not been verified on a phone.
+The kernel runs a standalone RAM-only test. It cannot mount Android partitions.
+The init process prints a marker and requests a restart after 30 seconds.
+Persistent installation could result in a reboot loop and loss of recovery access.
+
+## Rebuild
+
+Run `bash build.sh` in a clean checkout using the Debian 13 dependencies in
+[the workflow](.github/workflows/spes.yml). Output goes to `linux-6.18/probe/`.
+The build checks the kernel.org 6.18 tarball and all five board files by SHA-256.
+Board files come from [GuidixX at b19df8dc](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/tree/b19df8dc65fe015a18b626b634d0750d66b41c33).
+Only DTS and binding headers are imported. The driver tree stays at Linux 6.18.
+
+## Test coverage
+
+- Check the compiled DTB for xiaomi,spes and qcom,sm6225.
+- Unpack both boot formats and compare kernel, ramdisk and DTB byte for byte.
+- Boot the extracted kernel and ramdisk under QEMU virt with a Cortex-A53 CPU.
+  The emulator supplies its own DTB. Look for `SPES PROBE | Linux 6.18 | initramfs reached`.
+  This test does not execute the phone bootloader or validate the Xiaomi DTB.
+- Run `sha256sum -c SHA256SUMS` inside the output directory to verify payloads.
+
+## Image layout
+
+The v3 boot and vendor_boot pair follows the header generation in the
+[spes reference board configuration](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/lineage-24.0/BoardConfig.mk).
+The vendor ramdisk is empty. The v2 image is a standalone container for laboratory
+testing only. Its acceptance by the phone is unknown. Offsets are experimental.
+There is no installer, AVB signing or matching Android DTBO in this output.
+
+## Remaining Android work
+
+Verify the exact ROM boot chain, DTBO and panel/battery variant. Backport and
+test SM6225 clocks, pinctrl, interconnect, regulator, UFS, graphics and USB.
+Integrate Android binder, SELinux, storage, encryption, vendor modules and the
+matching first-stage init. Validate boot and recovery on physical hardware
+before distributing any Android installer.

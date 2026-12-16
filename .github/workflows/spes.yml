@@ -1,15 +1,24 @@
-name: Spes 6.18 source check
+name: Build and test spes 6.18 diagnostic images
 on: [push, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  sources:
+  probe:
     runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 40
     steps:
-      - run: |
-          curl -fsSL https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.tar.xz | tar -xJ
-          cd linux-6.18
-          make kernelversion
-          git ls-remote https://gitlab.com/sm6225-mainline/linux.git 'refs/heads/*' || true
-          git ls-remote https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline.git 'refs/tags/*6.18*'
-          grep -iE 'sm6225|spes' arch/arm64/boot/dts/qcom/Makefile || echo 'Board backport required'
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential gcc-aarch64-linux-gnu flex bison bc libelf-dev libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates xz-utils qemu-system-arm git
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spes-6.18-diagnostic-only
+          path: linux-6.18/probe/
+          if-no-files-found: error

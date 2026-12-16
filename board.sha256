@@ -1,0 +1,5 @@
+64f77fb65f6702279173f1f929cba14f56eb2871541257a2d0cb1c5bb22b249c  arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dts
+a15cfcf0d190ade7d8aca805475048cc4711510bb82d9ab338c8d46857ce51b6  arch/arm64/boot/dts/qcom/sm6225.dtsi
+b1b65f006a18ced67e935457933c440f5391ea7f5ad2af1abe692dd095af59b3  include/dt-bindings/clock/qcom,dispcc-sm6225.h
+644f7d830b606d1668af551860a41bf7e880ba3f4acb1b7818679eb8065670de  include/dt-bindings/clock/qcom,gcc-sm6225.h
+0a860fa5c7299e579bf7daf079646e4ebfae6d3b9e03c8c994167fbb70ec3c41  include/dt-bindings/clock/qcom,sm6225-gpucc.h
