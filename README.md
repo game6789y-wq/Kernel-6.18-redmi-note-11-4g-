@@ -11,9 +11,10 @@ Persistent installation could result in a reboot loop and loss of recovery acces
 
 Run `bash build.sh` in a clean checkout using the Debian 13 dependencies in
 [the workflow](.github/workflows/spes.yml). Output goes to `linux-6.18/probe/`.
-The build checks the kernel.org 6.18 tarball and all five board files by SHA-256.
+The build checks the kernel.org 6.18 tarball and all seven imported files by SHA-256.
 Board files come from [GuidixX at b19df8dc](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/tree/b19df8dc65fe015a18b626b634d0750d66b41c33).
-Only DTS and binding headers are imported. The driver tree stays at Linux 6.18.
+The import includes DTS, clock bindings and the SM6225 GCC and TLMM drivers.
+Both drivers must be built in. QEMU cannot exercise their hardware.
 
 ## Test coverage
 
@@ -34,8 +35,8 @@ There is no installer, AVB signing or matching Android DTBO in this output.
 
 ## Remaining Android work
 
-Verify the exact ROM boot chain, DTBO and panel/battery variant. Backport and
-test SM6225 clocks, pinctrl, interconnect, regulator, UFS, graphics and USB.
+Verify the exact ROM boot chain, DTBO and panel/battery variant. Validate GCC and TLMM on hardware. Backport and
+test SM6225 interconnect, regulator, UFS, graphics and USB.
 Integrate Android binder, SELinux, storage, encryption, vendor modules and the
 matching first-stage init. Validate boot and recovery on physical hardware
 before distributing any Android installer.
