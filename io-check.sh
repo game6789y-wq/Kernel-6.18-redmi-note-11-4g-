@@ -2,7 +2,7 @@
 set -euo pipefail
 src=$(realpath "$(dirname "$0")")
 test "$(make -s kernelrelease)" = 6.18.0-spes-io-check
-! grep -Eq '^CONFIG_(BLK_DEV_SD|CHR_DEV_SG)=[ym]' .config || exit 1
+! grep -Eq '^CONFIG_(BLK_DEV_SD|CHR_DEV_SG|BLK_DEV_BSG|SCSI_UFS_BSG)=[ym]' .config || exit 1
 dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 mkdir probe
