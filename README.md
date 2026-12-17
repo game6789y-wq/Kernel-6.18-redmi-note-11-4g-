@@ -92,4 +92,12 @@ The FocalTech node on I2C2 at 0x38 declares GPIO 80 for the IRQ and
 GPIO 89 in interrupts. Pin control selects GPIO 80. The build records
 the mismatch in touch.txt without overriding the board or enabling the
 vendor touch driver. Confirm the wiring against a known working spes
-DTB or a device IRQ trace before enabling touch.
+DTB or a device IRQ trace before physical testing.
+
+The experimental spes-fts driver in android-check follows the GPIO-based
+IRQ selection in the [board driver](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/blob/b19df8dc65fe015a18b626b634d0750d66b41c33/drivers/input/touchscreen/ft3418_i2c/focaltech_core.c).
+It only binds on spes at 0x38 if an already powered chip reports 0x5452.
+It does not initialize power, update firmware or support suspend/resume.
+The GPIO choice is provisional. The conflicting interrupts property is
+preserved. Run `gcc -Wall -Werror test-fts.c -o test-fts && ./test-fts`
+for synthetic input tests. They do not establish that the panel responds.

@@ -11,7 +11,7 @@ test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 mkdir probe
 source "$src/io-nodes.sh"
 source "$src/graphics-nodes.sh"
-for sym in geni_i2c_probe gpi_probe; do
+for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
 bus=/soc@0/geniqup@4ac0000/i2c@4a88000
@@ -24,10 +24,14 @@ gpio=$(fdtget "$dtb" "$touch" focaltech,irq-gpio)
 irq=$(fdtget "$dtb" "$touch" interrupts)
 read -r controller pin flags <<< "$gpio"
 read -r line trigger <<< "$irq"
+test "$pin" = 80 && test "$flags" = 1 || exit 1
+test "$controller" = "$(fdtget "$dtb" /soc@0/pinctrl@500000 phandle)"
+test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
+./test-fts | tee probe/decoder.txt
 {
  echo "FocalTech GPIO $pin, interrupt $line"
  if [[ $pin != "$line" ]]; then
-  echo "Unresolved IRQ mismatch. Touch driver remains disabled."
+  echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
 "${CROSS_COMPILE}gcc" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \

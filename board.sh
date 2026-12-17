@@ -13,3 +13,16 @@ if [[ $PROFILE == graphics-check || $PROFILE == android-check ]]; then
  fetch_sources graphics
  patch -p1 --batch --forward < "$src/graphics.patch"
 fi
+if [[ $PROFILE == android-check ]]; then
+ touchdir=drivers/input/touchscreen
+ cp "$src"/spes-fts.{c,h} "$touchdir/"
+ printf '\nobj-$(CONFIG_TOUCHSCREEN_SPES_FTS) += spes-fts.o\n' >> "$touchdir/Makefile"
+ cat >> "$touchdir/Kconfig" <<'KCONFIG'
+
+config TOUCHSCREEN_SPES_FTS
+ bool "Xiaomi spes FT3418 input-only diagnostic"
+ depends on INPUT_TOUCHSCREEN && I2C && GPIOLIB && OF && PINCTRL
+KCONFIG
+ gcc -Wall -Werror "$src/test-fts.c" -o test-fts
+ ./test-fts
+fi
