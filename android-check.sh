@@ -11,6 +11,7 @@ test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 mkdir probe
 source "$src/io-nodes.sh"
 source "$src/graphics-nodes.sh"
+source "$src/wireless-check.sh"
 for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
@@ -37,6 +38,7 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
 "${CROSS_COMPILE}gcc" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
  -Wl,--build-id=none -o probe-init "$src/android-init.c"
 cp "$src/initramfs.list" android.list
+printf "dir /sys 0755 0 0\n" >> android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
 printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
 fixtures=$(mktemp -d)
@@ -56,6 +58,9 @@ timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nogra
  -serial stdio -no-reboot -kernel arch/arm64/boot/Image -initrd android-initramfs.gz \
  > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
 tail -16 probe/qemu.log
+grep -F "PASS mac80211_hwsim wlan0 and wlan1" probe/qemu.log
+grep -F "PASS Qualcomm IPC Router socket" probe/qemu.log
+grep -F "PASS Bluetooth VHCI device enumeration" probe/qemu.log
 grep -F 'PASS selinuxfs enforce=1' probe/qemu.log
 grep -F 'PASS binder hwbinder vndbinder protocol=8' probe/qemu.log
 grep -F 'PASS ext4 read-only fixture' probe/qemu.log

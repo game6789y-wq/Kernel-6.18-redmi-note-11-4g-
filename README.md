@@ -116,3 +116,22 @@ The fixed software key is for synthetic test data only. The kernel includes
 UFS crypto, Qualcomm ICE, dm-crypt and dm-verity, but QEMU does not test
 the phone's wrappedkey_v0 path, metadata encryption, AVB or vendor keys.
 SCSI disk access stays disabled. Do not use this to mount real userdata.
+
+### WCN3990 connectivity in android-check
+
+The combined profile adds ath10k SNOC, Qualcomm GENI UART and Bluetooth
+serdev, plus the PAS, GLINK, QRTR and QMI dependencies. The imported Wi-Fi
+node spells the Linux clocks property in the singular. wireless.patch fixes
+the spelling after checksum verification and retains RPM_SMD_RF_CLK2.
+Confirm this clock choice and the shared memory reservation on the device.
+
+CI verifies the clock, shared memory, power supplies, 12 Wi-Fi interrupts
+and linked probe functions. The isolated QEMU guest checks two mac80211_hwsim
+interfaces, opens a QRTR socket and compares the virtual Bluetooth controller
+ID with the HCI device list. These virtual drivers are test fixtures only.
+No over-the-air operation, pairing or firmware loading is tested.
+
+The board uses an XIAOMI/SPESN path for MPSS. The firmware path in
+wireless.txt is unverified for spes. No modem, Wi-Fi or Bluetooth firmware
+is bundled. Use a matching firmware set and verify power and clock routing
+before drawing conclusions about real connectivity.

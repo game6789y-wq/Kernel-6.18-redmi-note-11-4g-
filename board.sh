@@ -14,6 +14,7 @@ if [[ $PROFILE == graphics-check || $PROFILE == android-check ]]; then
  patch -p1 --batch --forward < "$src/graphics.patch"
 fi
 if [[ $PROFILE == android-check ]]; then
+ patch -p1 --batch --forward < "$src/wireless.patch"
  touchdir=drivers/input/touchscreen
  cp "$src"/spes-fts.{c,h} "$touchdir/"
  printf '\nobj-$(CONFIG_TOUCHSCREEN_SPES_FTS) += spes-fts.o\n' >> "$touchdir/Makefile"

@@ -19,6 +19,7 @@ static long call(long nr, long a, long b, long c, long d, long e)
 #define OPEN(path, flags) call(56, -100, (long)(path), flags, 0, 0)
 
 #include "storage-test.h"
+#include "wireless-test.h"
 
 void _start(void)
 {
@@ -45,6 +46,7 @@ void _start(void)
     }
     SAY("PASS binder hwbinder vndbinder protocol=8\n");
     CHECK(storage_test(), "storage test");
+    CHECK(wireless_test(), "wireless test");
 stop:
     call(142, 0xfee1dead, 0x28121969, 0x01234567, 0, 0);
     for (;;) asm volatile("wfe");
