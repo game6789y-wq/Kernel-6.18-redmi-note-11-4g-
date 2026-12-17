@@ -28,11 +28,12 @@ static int check_file(const char *path, const char *expect, unsigned len)
     return 1;
 }
 
+#include "verity-test.h"
+
 static int storage_test(void)
 {
     static const char *const disks[] = {"/dev/vda", "/dev/vdb"};
     static const char marker[] = "SPES-FSCRYPT-V2-ROUNDTRIP-6.18";
-    static const char proof[] = "spes-ext4";
     static struct {
         struct fscrypt_add_key_arg arg;
         unsigned char key[64];
@@ -43,7 +44,8 @@ static int storage_test(void)
         .filenames_encryption_mode = FSCRYPT_MODE_AES_256_CTS,
         .flags = FSCRYPT_POLICY_FLAG_IV_INO_LBLK_64 | FSCRYPT_POLICY_FLAGS_PAD_16
     };
-    const char *system = 0, *data = 0;
+    const char *data = 0;
+    int system = -1;
     long fd;
     CHECK(MOUNT("/dev", "devtmpfs") == 0, "devtmpfs");
     for (unsigned i = 0; i < 2; ++i) {
@@ -57,17 +59,13 @@ static int storage_test(void)
         }
         CHECK(fd >= 0 && IOCTL(fd, BLK_SIZE64, &bytes) == 0, "virtio disk");
         CLOSE(fd);
-        if (bytes == (64UL << 20))
-            system = disks[i];
+        if (bytes == SYSTEM_BYTES)
+            system = i;
         if (bytes == (256UL << 20))
             data = disks[i];
     }
-    CHECK(system && data, "fixture sizes");
-    CHECK(call(__NR_mount, (long)system, (long)"/system", (long)"ext4", 1, 0) == 0,
-          "mount ext4");
-    CHECK(check_file("/system/proof", proof, sizeof(proof)-1), "ext4 read");
-    CHECK(UNMOUNT("/system") == 0, "unmount ext4");
-    SAY("PASS ext4 read-only fixture\n");
+    CHECK(system >= 0 && data, "fixture sizes");
+    CHECK(verity_test(system), "verified system fixture");
 
     CHECK(DATA_MOUNT() == 0, "mount F2FS");
     CHECK(call(__NR_mkdirat, -100, (long)"/data/private", 0700, 0, 0) == 0,

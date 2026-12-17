@@ -114,10 +114,16 @@ or confirm that the controller supplies fresh data on a reread.
 The [spes reference fstab](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/init/fstab.qcom)
 uses ext4 for system and metadata and F2FS for userdata. CI creates a
 read-only ext4 disk and a disposable F2FS disk with the encrypt feature.
-PID 1 checks the ext4 contents, applies a v2 fscrypt policy with AES-256-XTS,
+PID 1 mounts ext4 through dm-verity, checks its contents, applies a v2 fscrypt policy with AES-256-XTS,
 AES-256-CTS and IV_INO_LBLK_64, writes a marker, and remounts F2FS.
 Plaintext lookup must fail until the test key is restored. The host also
 scans the raw F2FS image for the plaintext marker. Both disks are removed.
+
+The host appends one test block beyond the ext4 filesystem and builds a
+SHA-256 dm-verity tree covering both. It embeds the root digest in the
+test init and changes one byte of the extra block. Reading that block
+through the same mapping must return EIO. A kernel corruption message
+for block 16384 is expected. This test uses a local digest without AVB.
 
 The fixed software key is for synthetic test data only. The kernel includes
 UFS crypto, Qualcomm ICE, dm-crypt and dm-verity, but QEMU does not test

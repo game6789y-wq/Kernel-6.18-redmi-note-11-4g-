@@ -35,8 +35,6 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
   echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
-"${CROSS_COMPILE}gcc" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
- -Wl,--build-id=none -o probe-init "$src/android-init.c"
 cp "$src/initramfs.list" android.list
 printf "dir /sys 0755 0 0\n" >> android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
@@ -47,6 +45,9 @@ mkdir "$fixtures/root"
 printf spes-ext4 > "$fixtures/root/proof"
 truncate -s 64M "$fixtures/system.img"
 mkfs.ext4 -q -F -d "$fixtures/root" "$fixtures/system.img"
+python3 "$src/verity-fixture.py" "$fixtures/system.img" > "$fixtures/verity-fixture.h"
+"${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
+ -Wl,--build-id=none -o probe-init "$src/android-init.c"
 truncate -s 256M "$fixtures/data.img"
 mkfs.f2fs -f -O encrypt "$fixtures/data.img"
 usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
@@ -63,7 +64,8 @@ grep -F "PASS Qualcomm IPC Router socket" probe/qemu.log
 grep -F "PASS Bluetooth VHCI device enumeration" probe/qemu.log
 grep -F 'PASS selinuxfs enforce=1' probe/qemu.log
 grep -F 'PASS binder hwbinder vndbinder protocol=8' probe/qemu.log
-grep -F 'PASS ext4 read-only fixture' probe/qemu.log
+grep -F 'PASS dm-verity rejected modified block with EIO' probe/qemu.log
+grep -F 'PASS ext4 read-only fixture through dm-verity' probe/qemu.log
 grep -F 'PASS F2FS plaintext lookup blocked without key' probe/qemu.log
 grep -F 'PASS F2FS fscrypt v2 AES-256-XTS/CTS remount and readback' probe/qemu.log
 if LC_ALL=C grep -aFq 'SPES-FSCRYPT-V2-ROUNDTRIP-6.18' "$fixtures/data.img"; then
