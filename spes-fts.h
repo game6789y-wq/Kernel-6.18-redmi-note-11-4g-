@@ -42,4 +42,26 @@ static inline int spes_decode(const unsigned char *buf, unsigned int len,
 	}
 	return active == count ? (int)mask : -1;
 }
+
+/* Retry a failed sample only while a contact might be stuck. */
+#define SPES_ATTEMPTS 3
+static inline int spes_sample(void *ctx, int (*read_frame)(void *, unsigned char *),
+			      int active, struct spes_point *points)
+{
+	unsigned char frame[SPES_FRAME];
+	unsigned int attempt;
+	int mask;
+
+	for (attempt = 0; attempt < SPES_ATTEMPTS; attempt++) {
+		if (!read_frame(ctx, frame)) {
+			mask = spes_decode(frame, sizeof(frame), points);
+			if (mask >= 0)
+				return mask;
+		}
+		if (!active)
+			return -1;
+	}
+	/* An empty frame releases all slots via INPUT_MT_DROP_UNUSED. */
+	return 0;
+}
 #endif
