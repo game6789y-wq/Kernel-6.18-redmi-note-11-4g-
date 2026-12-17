@@ -44,7 +44,7 @@ trap 'rm -rf "$fixtures"' EXIT
 mkdir "$fixtures/root"
 printf spes-ext4 > "$fixtures/root/proof"
 truncate -s 64M "$fixtures/system.img"
-mkfs.ext4 -q -F -d "$fixtures/root" "$fixtures/system.img"
+mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
 python3 "$src/verity-fixture.py" "$fixtures/system.img" > "$fixtures/verity-fixture.h"
 "${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
  -Wl,--build-id=none -o probe-init "$src/android-init.c"
