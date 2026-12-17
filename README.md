@@ -40,7 +40,7 @@ There is no installer, AVB signing or matching Android DTBO in this output.
 ## Remaining Android work
 
 Verify the exact ROM boot chain, DTBO and panel/battery variant. Validate GCC and TLMM on hardware. Test
-SM6225 interconnect, UFS and USB on hardware and port graphics.
+SM6225 interconnect, UFS and USB on hardware and validate the graphics port.
 Integrate Android binder, SELinux, storage, encryption, vendor modules and the
 matching first-stage init. Validate boot and recovery on physical hardware
 before distributing any Android installer.
@@ -48,7 +48,7 @@ before distributing any Android installer.
 ## I/O compile and boot check
 
 Run `PROFILE=io-check bash build.sh` in a separate clean checkout. CI runs
-both profiles independently. The I/O job builds a second kernel with SMMU,
+all profiles independently. The I/O job builds a second kernel with SMMU,
 the SM6115 interconnect providers named in the board DTS, UFS host and PHY,
 USB2 peripheral mode and FunctionFS. The SM6225 PHY match follows
 [the pinned board kernel](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/blob/b19df8dc65fe015a18b626b634d0750d66b41c33/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c)
@@ -59,3 +59,18 @@ This job checks DT links and kernel symbols, then boots QEMU without a disk.
 Block support is needed for UFS, but SCSI disk and generic access are disabled.
 It exports logs and configuration only. No USB function is started. Real
 link training, role switching, power rails and disk access remain untested.
+
+## Graphics compile and boot check
+
+Run `PROFILE=graphics-check bash build.sh` in a clean checkout. Only this
+profile imports the three additional files in graphics.sha256 from the
+same pinned board kernel. The patch adapts the DPU 6.10 VBIF layout to
+Linux 6.18 and wires up MDSS, GPU and display clocks and the panel.
+CI checks the four DSI data lanes, both endpoint links, the DSI PHY,
+the A610 firmware path and linked symbols. It exports logs and config only.
+
+QEMU virt has no corresponding display hardware. The board names a
+Samsung S6E3FC variant with uncertain identification. Its 1080x2400
+90 Hz mode and power sequence have not been verified. No firmware is
+bundled. Confirm SM6225 speed bins before testing Adreno frequencies.
+Touch input and Android graphics userspace are outside this check.

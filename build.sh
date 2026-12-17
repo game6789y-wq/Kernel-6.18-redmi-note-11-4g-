@@ -8,7 +8,7 @@ tar xf linux.tar.xz
 cd linux-6.18
 export PROFILE=${PROFILE:-diagnostic-only}
 case "$PROFILE" in
- diagnostic-only|io-check) ;;
+ diagnostic-only|io-check|graphics-check) ;;
  *) echo "Unknown profile: $PROFILE" >&2; exit 1 ;;
 esac
 test ! -e probe || { echo "Use a clean build directory" >&2; exit 1; }
@@ -21,6 +21,8 @@ make qcom/sm6225-xiaomi-spes-sm5602.dtb
 make -j"$(nproc)" Image.gz
 if [[ $PROFILE == io-check ]]; then
  bash ../io-check.sh
+elif [[ $PROFILE == graphics-check ]]; then
+ bash ../graphics-check.sh
 else
  bash ../package.sh
 fi
