@@ -9,7 +9,7 @@ sha256sum -c "$src/$1.sha256"
 }
 fetch_sources board
 patch -p1 --batch --forward < "$src/sm6225.patch"
-if [[ $PROFILE == graphics-check ]]; then
+if [[ $PROFILE == graphics-check || $PROFILE == android-check ]]; then
  fetch_sources graphics
  patch -p1 --batch --forward < "$src/graphics.patch"
 fi

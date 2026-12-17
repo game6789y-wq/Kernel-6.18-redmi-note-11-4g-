@@ -41,7 +41,7 @@ There is no installer, AVB signing or matching Android DTBO in this output.
 
 Verify the exact ROM boot chain, DTBO and panel/battery variant. Validate GCC and TLMM on hardware. Test
 SM6225 interconnect, UFS and USB on hardware and validate the graphics port.
-Integrate Android binder, SELinux, storage, encryption, vendor modules and the
+Integrate Android policy, storage, encryption, vendor modules and the
 matching first-stage init. Validate boot and recovery on physical hardware
 before distributing any Android installer.
 
@@ -74,3 +74,22 @@ Samsung S6E3FC variant with uncertain identification. Its 1080x2400
 90 Hz mode and power sequence have not been verified. No firmware is
 bundled. Confirm SM6225 speed bins before testing Adreno frequencies.
 Touch input and Android graphics userspace are outside this check.
+
+## Combined Android kernel check
+
+Run `PROFILE=android-check bash build.sh` in a clean checkout. This builds
+one kernel with the I/O and graphics drivers plus GENI I2C, GPI DMA,
+evdev, Binder and SELinux. It runs both hardware description checks on
+the same DTB and verifies linked symbols in the same vmlinux.
+
+The QEMU-only PID 1 mounts selinuxfs and binderfs, reads the enforcing
+flag and calls BINDER_VERSION on binder, hwbinder and vndbinder. No
+Android policy, framework, vendor services or firmware are loaded.
+There is no disk attached and no phone image is exported by this job.
+Its logs and config are in the android-check artifact.
+
+The FocalTech node on I2C2 at 0x38 declares GPIO 80 for the IRQ and
+GPIO 89 in interrupts. Pin control selects GPIO 80. The build records
+the mismatch in touch.txt without overriding the board or enabling the
+vendor touch driver. Confirm the wiring against a known working spes
+DTB or a device IRQ trace before enabling touch.

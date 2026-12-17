@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+src=$(realpath "$(dirname "$0")")
+test "$(make -s kernelrelease)" = 6.18.0-spes-android-check
+if grep -Eq '^CONFIG_(BLK_DEV_SD|CHR_DEV_SG|BLK_DEV_BSG|SCSI_UFS_BSG|SECURITY_SELINUX_DEVELOP)=[ym]' .config; then
+ echo "Unexpected disk, passthrough or SELinux development option" >&2
+ exit 1
+fi
+dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
+test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
+mkdir probe
+source "$src/io-nodes.sh"
+source "$src/graphics-nodes.sh"
+for sym in geni_i2c_probe gpi_probe; do
+ grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
+done
+bus=/soc@0/geniqup@4ac0000/i2c@4a88000
+touch=$bus/touchscreen@38
+test "$(fdtget "$dtb" "$bus" status)" = okay
+check_compat "$touch" focaltech,fts
+test "$(fdtget -t x "$dtb" "$touch" reg)" = 38
+test "$(fdtget "$dtb" "$touch" focaltech,display-coords)" = '0 0 1080 2400'
+gpio=$(fdtget "$dtb" "$touch" focaltech,irq-gpio)
+irq=$(fdtget "$dtb" "$touch" interrupts)
+read -r controller pin flags <<< "$gpio"
+read -r line trigger <<< "$irq"
+{
+ echo "FocalTech GPIO $pin, interrupt $line"
+ if [[ $pin != "$line" ]]; then
+  echo "Unresolved IRQ mismatch. Touch driver remains disabled."
+ fi
+} | tee probe/touch.txt
+"${CROSS_COMPILE}gcc" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
+ -Wl,--build-id=none -o probe-init "$src/android-init.c"
+cp "$src/initramfs.list" android.list
+printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
+usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
+timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
+ -serial stdio -no-reboot -kernel arch/arm64/boot/Image -initrd android-initramfs.gz \
+ > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
+tail -16 probe/qemu.log
+grep -F 'PASS selinuxfs enforce=1' probe/qemu.log
+grep -F 'PASS binder hwbinder vndbinder protocol=8' probe/qemu.log
+cp .config probe/kernel.config

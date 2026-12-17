@@ -8,12 +8,12 @@ tar xf linux.tar.xz
 cd linux-6.18
 export PROFILE=${PROFILE:-diagnostic-only}
 case "$PROFILE" in
- diagnostic-only|io-check|graphics-check) ;;
+ diagnostic-only|io-check|graphics-check|android-check) ;;
  *) echo "Unknown profile: $PROFILE" >&2; exit 1 ;;
 esac
 test ! -e probe || { echo "Use a clean build directory" >&2; exit 1; }
 bash ../board.sh
-if [[ $PROFILE == io-check ]]; then
+if [[ $PROFILE == io-check || $PROFILE == android-check ]]; then
  patch -p1 --batch --forward < ../ufs.patch
 fi
 bash ../configure.sh
@@ -23,6 +23,8 @@ if [[ $PROFILE == io-check ]]; then
  bash ../io-check.sh
 elif [[ $PROFILE == graphics-check ]]; then
  bash ../graphics-check.sh
+elif [[ $PROFILE == android-check ]]; then
+ bash ../android-check.sh
 else
  bash ../package.sh
 fi
