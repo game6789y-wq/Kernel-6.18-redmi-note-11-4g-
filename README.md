@@ -85,7 +85,7 @@ the same DTB and verifies linked symbols in the same vmlinux.
 The QEMU-only PID 1 mounts selinuxfs and binderfs, reads the enforcing
 flag and calls BINDER_VERSION on binder, hwbinder and vndbinder. No
 Android policy, framework, vendor services or firmware are loaded.
-There is no disk attached and no phone image is exported by this job.
+Only generated VirtIO test disks are attached. No phone image is exported.
 Its logs and config are in the android-check artifact.
 
 The FocalTech node on I2C2 at 0x38 declares GPIO 80 for the IRQ and
@@ -101,3 +101,18 @@ It does not initialize power, update firmware or support suspend/resume.
 The GPIO choice is provisional. The conflicting interrupts property is
 preserved. Run `gcc -Wall -Werror test-fts.c -o test-fts && ./test-fts`
 for synthetic input tests. They do not establish that the panel responds.
+
+### Storage tests in android-check
+
+The [spes reference fstab](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/init/fstab.qcom)
+uses ext4 for system and metadata and F2FS for userdata. CI creates a
+read-only ext4 disk and a disposable F2FS disk with the encrypt feature.
+PID 1 checks the ext4 contents, applies a v2 fscrypt policy with AES-256-XTS,
+AES-256-CTS and IV_INO_LBLK_64, writes a marker, and remounts F2FS.
+Plaintext lookup must fail until the test key is restored. The host also
+scans the raw F2FS image for the plaintext marker. Both disks are removed.
+
+The fixed software key is for synthetic test data only. The kernel includes
+UFS crypto, Qualcomm ICE, dm-crypt and dm-verity, but QEMU does not test
+the phone's wrappedkey_v0 path, metadata encryption, AVB or vendor keys.
+SCSI disk access stays disabled. Do not use this to mount real userdata.
