@@ -1,0 +1,153 @@
+--- a/drivers/clk/qcom/Kconfig
++++ b/drivers/clk/qcom/Kconfig
+@@ -1116,9 +1116,9 @@
+ 	  splash screen.
+ 
+ config SM_DISPCC_6375
+-	tristate "SM6375 Display Clock Controller"
+-	depends on ARM64 || COMPILE_TEST
+-	depends on SM_GCC_6375
++	tristate "SM6375 / SM6225 Display Clock Controller"
++	depends on ARM64 || COMPILE_TEST
++	depends on SM_GCC_6375 || SM_GCC_6225
+ 	help
+ 	  Support for the display clock controller on Qualcomm Technologies, Inc
+ 	  SM6375 devices.
+@@ -1301,6 +1301,11 @@
+ 	  Support for the graphics clock controller on SM4450 devices.
+ 	  Say Y if you want to support graphics controller devices and
+ 	  functionality such as 3D graphics.
++
++config SM_GPUCC_6225
++	tristate "SM6225 GPU Clock Controller"
++	depends on SM_GCC_6225
++	select QCOM_GDSC
+ 
+ config SM_GPUCC_6115
+ 	tristate "SM6115 Graphics Clock Controller"
+--- a/drivers/clk/qcom/Makefile
++++ b/drivers/clk/qcom/Makefile
+@@ -162,6 +162,7 @@
+ obj-$(CONFIG_SM_GCC_8750) += gcc-sm8750.o
+ obj-$(CONFIG_SM_GCC_MILOS) += gcc-milos.o
+ obj-$(CONFIG_SM_GPUCC_4450) += gpucc-sm4450.o
++obj-$(CONFIG_SM_GPUCC_6225) += gpucc-sm6225.o
+ obj-$(CONFIG_SM_GPUCC_6115) += gpucc-sm6115.o
+ obj-$(CONFIG_SM_GPUCC_6125) += gpucc-sm6125.o
+ obj-$(CONFIG_SM_GPUCC_6350) += gpucc-sm6350.o
+--- a/drivers/clk/qcom/dispcc-sm6375.c
++++ b/drivers/clk/qcom/dispcc-sm6375.c
+@@ -7,6 +7,7 @@
+ #include <linux/clk-provider.h>
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <linux/regmap.h>
+ 
+@@ -569,6 +570,7 @@
+ };
+ 
+ static const struct of_device_id disp_cc_sm6375_match_table[] = {
++	{ .compatible = "qcom,sm6225-dispcc" },
+ 	{ .compatible = "qcom,sm6375-dispcc" },
+ 	{ }
+ };
+@@ -583,6 +585,11 @@
+ 		return PTR_ERR(regmap);
+ 
+ 	clk_lucid_pll_configure(&disp_cc_pll0, regmap, &disp_cc_pll0_config);
++
++	if (of_device_is_compatible(pdev->dev.of_node, "qcom,sm6225-dispcc")) {
++		regmap_update_bits(regmap, 0x5004, BIT(0), BIT(0));
++		regmap_update_bits(regmap, 0x5008, BIT(0), BIT(0));
++	}
+ 
+ 	return qcom_cc_really_probe(&pdev->dev, &disp_cc_sm6375_desc, regmap);
+ }
+--- a/drivers/gpu/drm/msm/msm_mdss.c
++++ b/drivers/gpu/drm/msm/msm_mdss.c
+@@ -566,6 +566,7 @@
+ 	{ .compatible = "qcom,sm6115-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6125-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6150-mdss", .data = &data_76k8 },
++	{ .compatible = "qcom,sm6225-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6350-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm6375-mdss", .data = &data_76k8 },
+ 	{ .compatible = "qcom,sm7150-mdss", .data = &data_76k8 },
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1521,6 +1521,7 @@
+ 	{ .compatible = "qcom,sc7280-dpu", .data = &dpu_sc7280_cfg, },
+ 	{ .compatible = "qcom,sc8180x-dpu", .data = &dpu_sc8180x_cfg, },
+ 	{ .compatible = "qcom,sc8280xp-dpu", .data = &dpu_sc8280xp_cfg, },
++	{ .compatible = "qcom,sm6225-dpu", .data = &dpu_sm6225_cfg, },
+ 	{ .compatible = "qcom,sm6115-dpu", .data = &dpu_sm6115_cfg, },
+ 	{ .compatible = "qcom,sm6125-dpu", .data = &dpu_sm6125_cfg, },
+ 	{ .compatible = "qcom,sm6150-dpu", .data = &dpu_sm6150_cfg, },
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.h
+@@ -764,6 +764,7 @@
+ extern const struct dpu_mdss_cfg dpu_sm7150_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm8250_cfg;
+ extern const struct dpu_mdss_cfg dpu_sc7180_cfg;
++extern const struct dpu_mdss_cfg dpu_sm6225_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6115_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6125_cfg;
+ extern const struct dpu_mdss_cfg dpu_sm6150_cfg;
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_hw_catalog.c
+@@ -708,6 +708,7 @@
+ 
+ #include "catalog/dpu_6_0_sm8250.h"
+ #include "catalog/dpu_6_2_sc7180.h"
++#include "catalog/dpu_6_10_sm6225.h"
+ #include "catalog/dpu_6_3_sm6115.h"
+ #include "catalog/dpu_6_4_sm6350.h"
+ #include "catalog/dpu_6_5_qcm2290.h"
+--- a/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/catalog/dpu_6_10_sm6225.h
+@@ -172,7 +172,8 @@
+ 	.pingpong = sm6225_pp,
+ 	.intf_count = ARRAY_SIZE(sm6225_intf),
+ 	.intf = sm6225_intf,
+-	.vbif = &sdm845_vbif,
++	.vbif_count = ARRAY_SIZE(sdm845_vbif),
++	.vbif = sdm845_vbif,
+ 	.perf = &sm6225_perf_data,
+ };
+ 
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -768,6 +768,11 @@
+ 	depends on BACKLIGHT_CLASS_DEVICE
+ 	select VIDEOMODE_HELPERS
+ 
++config DRM_PANEL_SAMSUNG_S6E3FC_UNKNOWN
++	tristate "Xiaomi spes Samsung S6E3FC experimental panel"
++	depends on DRM_MIPI_DSI && BACKLIGHT_CLASS_DEVICE && OF
++	select DRM_DISPLAY_DSC_HELPER
++
+ config DRM_PANEL_SAMSUNG_S6E3FA7
+ 	tristate "Samsung S6E3FA7 panel driver"
+ 	depends on OF
+--- a/drivers/gpu/drm/panel/Makefile
++++ b/drivers/gpu/drm/panel/Makefile
+@@ -78,6 +78,7 @@
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6D16D0) += panel-samsung-s6d16d0.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6D27A1) += panel-samsung-s6d27a1.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6D7AA0) += panel-samsung-s6d7aa0.o
++obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6E3FC_UNKNOWN) += panel-samsung-s6e3fc-unknown.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6E3FA7) += panel-samsung-s6e3fa7.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6E3HA2) += panel-samsung-s6e3ha2.o
+ obj-$(CONFIG_DRM_PANEL_SAMSUNG_S6E3HA8) += panel-samsung-s6e3ha8.o
+--- a/drivers/clk/qcom/gpucc-sm6225.c
++++ b/drivers/clk/qcom/gpucc-sm6225.c
+@@ -18,6 +18,7 @@
+ #include "clk-regmap-divider.h"
+ #include "clk-regmap-mux.h"
+ #include "clk-regmap-phy-mux.h"
++#include "common.h"
+ #include "gdsc.h"
+ #include "reset.h"
+ 

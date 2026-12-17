@@ -39,8 +39,65 @@ There is no installer, AVB signing or matching Android DTBO in this output.
 
 ## Remaining Android work
 
-Verify the exact ROM boot chain, DTBO and panel/battery variant. Validate GCC and TLMM on hardware. Backport and
-test SM6225 interconnect, UFS, graphics and USB.
-Integrate Android binder, SELinux, storage, encryption, vendor modules and the
+Verify the exact ROM boot chain, DTBO and panel/battery variant. Validate GCC and TLMM on hardware. Test
+SM6225 interconnect, UFS and USB on hardware and validate the graphics port.
+Integrate Android policy, storage, encryption, vendor modules and the
 matching first-stage init. Validate boot and recovery on physical hardware
 before distributing any Android installer.
+
+## I/O compile and boot check
+
+Run `PROFILE=io-check bash build.sh` in a separate clean checkout. CI runs
+all profiles independently. The I/O job builds a second kernel with SMMU,
+the SM6115 interconnect providers named in the board DTS, UFS host and PHY,
+USB2 peripheral mode and FunctionFS. The SM6225 PHY match follows
+[the pinned board kernel](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/blob/b19df8dc65fe015a18b626b634d0750d66b41c33/drivers/phy/qualcomm/phy-qcom-qmp-ufs.c)
+which reuses the sm8150_ufsphy_cfg table. The HBA supply is explicitly
+uncertain in the board source. Confirm it before any hardware experiment.
+
+This job checks DT links and kernel symbols, then boots QEMU without a disk.
+Block support is needed for UFS, but SCSI disk and generic access are disabled.
+It exports logs and configuration only. No USB function is started. Real
+link training, role switching, power rails and disk access remain untested.
+
+## Graphics compile and boot check
+
+Run `PROFILE=graphics-check bash build.sh` in a clean checkout. Only this
+profile imports the three additional files in graphics.sha256 from the
+same pinned board kernel. The patch adapts the DPU 6.10 VBIF layout to
+Linux 6.18 and wires up MDSS, GPU and display clocks and the panel.
+CI checks the four DSI data lanes, both endpoint links, the DSI PHY,
+the A610 firmware path and linked symbols. It exports logs and config only.
+
+QEMU virt has no corresponding display hardware. The board names a
+Samsung S6E3FC variant with uncertain identification. Its 1080x2400
+90 Hz mode and power sequence have not been verified. No firmware is
+bundled. Confirm SM6225 speed bins before testing Adreno frequencies.
+Touch input and Android graphics userspace are outside this check.
+
+## Combined Android kernel check
+
+Run `PROFILE=android-check bash build.sh` in a clean checkout. This builds
+one kernel with the I/O and graphics drivers plus GENI I2C, GPI DMA,
+evdev, Binder and SELinux. It runs both hardware description checks on
+the same DTB and verifies linked symbols in the same vmlinux.
+
+The QEMU-only PID 1 mounts selinuxfs and binderfs, reads the enforcing
+flag and calls BINDER_VERSION on binder, hwbinder and vndbinder. No
+Android policy, framework, vendor services or firmware are loaded.
+There is no disk attached and no phone image is exported by this job.
+Its logs and config are in the android-check artifact.
+
+The FocalTech node on I2C2 at 0x38 declares GPIO 80 for the IRQ and
+GPIO 89 in interrupts. Pin control selects GPIO 80. The build records
+the mismatch in touch.txt without overriding the board or enabling the
+vendor touch driver. Confirm the wiring against a known working spes
+DTB or a device IRQ trace before physical testing.
+
+The experimental spes-fts driver in android-check follows the GPIO-based
+IRQ selection in the [board driver](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/blob/b19df8dc65fe015a18b626b634d0750d66b41c33/drivers/input/touchscreen/ft3418_i2c/focaltech_core.c).
+It only binds on spes at 0x38 if an already powered chip reports 0x5452.
+It does not initialize power, update firmware or support suspend/resume.
+The GPIO choice is provisional. The conflicting interrupts property is
+preserved. Run `gcc -Wall -Werror test-fts.c -o test-fts && ./test-fts`
+for synthetic input tests. They do not establish that the panel responds.
