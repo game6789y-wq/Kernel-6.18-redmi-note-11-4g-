@@ -1,0 +1,11 @@
+--- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
+@@ -3176,7 +3176,7 @@
+ 			compatible = "qcom,wcn3990-wifi";
+ 			reg = <0x0 0x0c800000 0x0 0x800000>;
+ 			reg-names = "membase";
+-			clock = <&rpmcc RPM_SMD_RF_CLK2>;
++			clocks = <&rpmcc RPM_SMD_RF_CLK2>;
+ 			clock-names = "cxo_ref_clk_pin";
+ 			memory-region = <&wlan_msa_mem>;
+ 			interrupts = <GIC_SPI 358 IRQ_TYPE_LEVEL_HIGH>,
