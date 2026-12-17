@@ -101,3 +101,10 @@ It does not initialize power, update firmware or support suspend/resume.
 The GPIO choice is provisional. The conflicting interrupts property is
 preserved. Run `gcc -Wall -Werror test-fts.c -o test-fts && ./test-fts`
 for synthetic input tests. They do not establish that the panel responds.
+
+If an IRQ arrives while contacts are active and the report is unreadable
+or malformed, the threaded handler makes up to two immediate rereads.
+The first valid report wins. Three failures release all slots, which can
+interrupt a real gesture during a bus fault. Idle errors are ignored.
+The host tests simulate these cases. This does not recover a missing IRQ
+or confirm that the controller supplies fresh data on a reread.

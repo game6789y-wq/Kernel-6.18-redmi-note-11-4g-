@@ -6,6 +6,7 @@
 #include <linux/interrupt.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/slab.h>
 #include <linux/pinctrl/consumer.h>
 #include "spes-fts.h"
 
@@ -20,17 +21,26 @@ static int spes_read(struct i2c_client *c, u8 reg, u8 *buf, u16 len)
 	return ret == 2 ? 0 : (ret < 0 ? ret : -EIO);
 }
 
+struct spes_touch {
+	struct input_dev *input;
+	bool active;
+};
+
+static int spes_read_frame(void *ctx, unsigned char *frame)
+{
+	return spes_read(ctx, 1, frame, SPES_FRAME);
+}
+
 static irqreturn_t spes_irq(int irq, void *data)
 {
 	struct i2c_client *c = data;
-	struct input_dev *input = i2c_get_clientdata(c);
+	struct spes_touch *touch = i2c_get_clientdata(c);
+	struct input_dev *input = touch->input;
 	struct spes_point points[SPES_SLOTS];
-	u8 frame[SPES_FRAME];
 	int mask, i;
 
-	if (spes_read(c, 1, frame, sizeof(frame)))
-		return IRQ_HANDLED;
-	mask = spes_decode(frame, sizeof(frame), points);
+	/* IRQF_ONESHOT serializes samples and the active flag. */
+	mask = spes_sample(c, spes_read_frame, touch->active, points);
 	if (mask < 0)
 		return IRQ_HANDLED;
 	for (i = 0; i < SPES_SLOTS; i++) {
@@ -43,6 +53,7 @@ static irqreturn_t spes_irq(int irq, void *data)
 	}
 	input_mt_sync_frame(input);
 	input_sync(input);
+	touch->active = mask != 0;
 	return IRQ_HANDLED;
 }
 
@@ -50,6 +61,7 @@ static int spes_fts_probe(struct i2c_client *c)
 {
 	struct device *dev = &c->dev;
 	struct input_dev *input;
+	struct spes_touch *touch;
 	struct gpio_desc *line;
 	struct pinctrl *pins;
 	int ret, irq;
@@ -80,6 +92,9 @@ static int spes_fts_probe(struct i2c_client *c)
 		return -EINVAL;
 	if (c->irq != irq)
 		dev_warn(dev, "using FTS GPIO IRQ %d instead of DT interrupt %d\n", irq, c->irq);
+	touch = devm_kzalloc(dev, sizeof(*touch), GFP_KERNEL);
+	if (!touch)
+		return -ENOMEM;
 	input = devm_input_allocate_device(dev);
 	if (!input)
 		return -ENOMEM;
@@ -93,7 +108,8 @@ static int spes_fts_probe(struct i2c_client *c)
 	ret = input_register_device(input);
 	if (ret)
 		return ret;
-	i2c_set_clientdata(c, input);
+	touch->input = input;
+	i2c_set_clientdata(c, touch);
 	return devm_request_threaded_irq(dev, irq, NULL, spes_irq,
 			IRQF_TRIGGER_FALLING | IRQF_ONESHOT, "spes-fts", c);
 }
