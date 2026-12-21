@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-src=$(realpath "$(dirname "$0")")
+root=$(realpath "$(dirname "$0")/..")
 test "$(make -s kernelrelease)" = 6.18.0-spes-android-check
 if grep -Eq '^CONFIG_(BLK_DEV_SD|CHR_DEV_SG|BLK_DEV_BSG|SCSI_UFS_BSG|SECURITY_SELINUX_DEVELOP)=[ym]' .config; then
  echo "Unexpected disk, passthrough or SELinux development option" >&2
@@ -9,9 +9,9 @@ fi
 dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 mkdir probe
-source "$src/io-nodes.sh"
-source "$src/graphics-nodes.sh"
-source "$src/wireless-check.sh"
+source "$root/tests/io-nodes.sh"
+source "$root/tests/graphics-nodes.sh"
+source "$root/tests/wireless-nodes.sh"
 for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
@@ -35,7 +35,7 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
   echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
-cp "$src/initramfs.list" android.list
+cp "$root/initramfs/initramfs.list" android.list
 printf "dir /sys 0755 0 0\n" >> android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
 printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
@@ -45,9 +45,9 @@ mkdir "$fixtures/root"
 printf spes-ext4 > "$fixtures/root/proof"
 truncate -s 64M "$fixtures/system.img"
 mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
-python3 "$src/verity-fixture.py" "$fixtures/system.img" "$fixtures/super.img" > "$fixtures/verity-fixture.h"
+python3 "$root/tests/verity-fixture.py" "$fixtures/system.img" "$fixtures/super.img" > "$fixtures/verity-fixture.h"
 "${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
- -Wl,--build-id=none -o probe-init "$src/android-init.c"
+ -Wl,--build-id=none -o probe-init "$root/initramfs/android/android-init.c"
 truncate -s 256M "$fixtures/data.img"
 mkfs.f2fs -f -O encrypt "$fixtures/data.img"
 usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
