@@ -112,18 +112,29 @@ or confirm that the controller supplies fresh data on a reread.
 ### Storage tests in android-check
 
 The [spes reference fstab](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/init/fstab.qcom)
-uses ext4 for system and metadata and F2FS for userdata. CI creates a
-read-only ext4 disk and a disposable F2FS disk with the encrypt feature.
-PID 1 mounts ext4 through dm-verity, checks its contents, applies a v2 fscrypt policy with AES-256-XTS,
-AES-256-CTS and IV_INO_LBLK_64, writes a marker, and remounts F2FS.
-Plaintext lookup must fail until the test key is restored. The host also
-scans the raw F2FS image for the plaintext marker. Both disks are removed.
+marks system as a logical ext4 partition for first-stage mount and
+uses F2FS for userdata. CI attaches two disposable VirtIO disks.
 
-The host appends one test block beyond the ext4 filesystem and builds a
-SHA-256 dm-verity tree covering both. It embeds the root digest in the
-test init and changes one byte of the extra block. Reading that block
-through the same mapping must return EIO. A kernel corruption message
-for block 16384 is expected. This test uses a local digest without AVB.
+The read-only disk models the kernel side of
+[Android dynamic partitions](https://source.android.com/docs/core/ota/dynamic_partitions/implement).
+The host splits the ext4 fixture at 32 MiB and inserts a 1 MiB gap
+filled with 0xa5. PID 1 joins the two extents with dm-linear, stacks
+dm-verity on top and mounts the verified ext4 filesystem. It checks
+a file and reads 8 KiB across the split through both mappings. The
+extent table is generated during the build. This fixture contains no
+Android LP metadata and does not test slot selection or Android init.
+
+The host includes one extra block beyond ext4 in the SHA-256 tree and
+then changes its first byte. PID 1 must read the altered byte through
+dm-linear and get EIO for the same block through dm-verity. A kernel
+corruption message for block 16384 is expected. The test uses a local
+root digest without AVB.
+
+On the writable F2FS disk, PID 1 applies a v2 fscrypt policy with
+AES-256-XTS, AES-256-CTS and IV_INO_LBLK_64, writes a marker and
+remounts F2FS. Plaintext lookup must fail until the test key is
+restored. The host scans the raw F2FS disk for the plaintext marker
+and removes the fixtures after the test.
 
 The fixed software key is for synthetic test data only. The kernel includes
 UFS crypto, Qualcomm ICE, dm-crypt and dm-verity, but QEMU does not test

@@ -45,7 +45,7 @@ static int storage_test(void)
         .flags = FSCRYPT_POLICY_FLAG_IV_INO_LBLK_64 | FSCRYPT_POLICY_FLAGS_PAD_16
     };
     const char *data = 0;
-    int system = -1;
+    int super_disk = -1;
     long fd;
     CHECK(MOUNT("/dev", "devtmpfs") == 0, "devtmpfs");
     for (unsigned i = 0; i < 2; ++i) {
@@ -59,13 +59,13 @@ static int storage_test(void)
         }
         CHECK(fd >= 0 && IOCTL(fd, BLK_SIZE64, &bytes) == 0, "virtio disk");
         CLOSE(fd);
-        if (bytes == SYSTEM_BYTES)
-            system = i;
+        if (bytes == SUPER_BYTES)
+            super_disk = i;
         if (bytes == (256UL << 20))
             data = disks[i];
     }
-    CHECK(system >= 0 && data, "fixture sizes");
-    CHECK(verity_test(system), "verified system fixture");
+    CHECK(super_disk >= 0 && data, "fixture sizes");
+    CHECK(verity_test(super_disk), "verified system fixture");
 
     CHECK(DATA_MOUNT() == 0, "mount F2FS");
     CHECK(call(__NR_mkdirat, -100, (long)"/data/private", 0700, 0, 0) == 0,
