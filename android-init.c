@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Freestanding arm64 PID 1 for QEMU only. No block devices are opened.
+// Freestanding arm64 PID 1 for QEMU only. Only generated VirtIO fixtures are attached.
 static long call(long nr, long a, long b, long c, long d, long e)
 {
     register long x8 asm("x8") = nr;
@@ -17,6 +17,9 @@ static long call(long nr, long a, long b, long c, long d, long e)
 #define CHECK(test, label) do { if (!(test)) { SAY("FAIL " label "\n"); goto stop; } } while (0)
 #define MOUNT(dir, fs) call(40, (long)"none", (long)(dir), (long)(fs), 0, 0)
 #define OPEN(path, flags) call(56, -100, (long)(path), flags, 0, 0)
+
+#include "storage-test.h"
+#include "wireless-test.h"
 
 void _start(void)
 {
@@ -42,6 +45,8 @@ void _start(void)
         call(57, fd, 0, 0, 0, 0);
     }
     SAY("PASS binder hwbinder vndbinder protocol=8\n");
+    CHECK(storage_test(), "storage test");
+    CHECK(wireless_test(), "wireless test");
 stop:
     call(142, 0xfee1dead, 0x28121969, 0x01234567, 0, 0);
     for (;;) asm volatile("wfe");

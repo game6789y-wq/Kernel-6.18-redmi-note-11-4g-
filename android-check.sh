@@ -11,6 +11,7 @@ test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 mkdir probe
 source "$src/io-nodes.sh"
 source "$src/graphics-nodes.sh"
+source "$src/wireless-check.sh"
 for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
@@ -34,15 +35,45 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
   echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
-"${CROSS_COMPILE}gcc" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
- -Wl,--build-id=none -o probe-init "$src/android-init.c"
 cp "$src/initramfs.list" android.list
+printf "dir /sys 0755 0 0\n" >> android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
+printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
+fixtures=$(mktemp -d)
+trap 'rm -rf "$fixtures"' EXIT
+mkdir "$fixtures/root"
+printf spes-ext4 > "$fixtures/root/proof"
+truncate -s 64M "$fixtures/system.img"
+mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
+python3 "$src/verity-fixture.py" "$fixtures/system.img" "$fixtures/super.img" > "$fixtures/verity-fixture.h"
+"${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
+ -Wl,--build-id=none -o probe-init "$src/android-init.c"
+truncate -s 256M "$fixtures/data.img"
+mkfs.f2fs -f -O encrypt "$fixtures/data.img"
 usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
 timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
+ -drive if=none,id=sys,file="$fixtures/super.img",format=raw,readonly=on \
+ -device virtio-blk-device,drive=sys \
+ -drive if=none,id=userdata,file="$fixtures/data.img",format=raw \
+ -device virtio-blk-device,drive=userdata -device virtio-rng-device \
  -serial stdio -no-reboot -kernel arch/arm64/boot/Image -initrd android-initramfs.gz \
  > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
 tail -16 probe/qemu.log
+grep -F "PASS mac80211_hwsim wlan0 and wlan1" probe/qemu.log
+grep -F "PASS Qualcomm IPC Router socket" probe/qemu.log
+grep -F "PASS Bluetooth VHCI device enumeration" probe/qemu.log
 grep -F 'PASS selinuxfs enforce=1' probe/qemu.log
 grep -F 'PASS binder hwbinder vndbinder protocol=8' probe/qemu.log
+grep -F 'PASS dm-linear verified read across two system extents' probe/qemu.log
+grep -F 'PASS dm-verity rejected modified block with EIO' probe/qemu.log
+grep -F 'PASS ext4 read-only fixture through dm-verity' probe/qemu.log
+grep -F 'PASS F2FS plaintext lookup blocked without key' probe/qemu.log
+grep -F 'PASS F2FS fscrypt v2 AES-256-XTS/CTS remount and readback' probe/qemu.log
+if LC_ALL=C grep -aFq 'SPES-FSCRYPT-V2-ROUNDTRIP-6.18' "$fixtures/data.img"; then
+ echo "Unexpected plaintext in F2FS image" >&2
+ exit 1
+else
+ test "$?" -eq 1
+fi
+echo 'PASS no plaintext marker on the raw F2FS disk' | tee probe/storage.txt
 cp .config probe/kernel.config

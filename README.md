@@ -85,7 +85,7 @@ the same DTB and verifies linked symbols in the same vmlinux.
 The QEMU-only PID 1 mounts selinuxfs and binderfs, reads the enforcing
 flag and calls BINDER_VERSION on binder, hwbinder and vndbinder. No
 Android policy, framework, vendor services or firmware are loaded.
-There is no disk attached and no phone image is exported by this job.
+Only generated VirtIO test disks are attached. No phone image is exported.
 Its logs and config are in the android-check artifact.
 
 The FocalTech node on I2C2 at 0x38 declares GPIO 80 for the IRQ and
@@ -108,3 +108,56 @@ The first valid report wins. Three failures release all slots, which can
 interrupt a real gesture during a bus fault. Idle errors are ignored.
 The host tests simulate these cases. This does not recover a missing IRQ
 or confirm that the controller supplies fresh data on a reread.
+
+### Storage tests in android-check
+
+The [spes reference fstab](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/init/fstab.qcom)
+marks system as a logical ext4 partition for first-stage mount and
+uses F2FS for userdata. CI attaches two disposable VirtIO disks.
+
+The read-only disk models the kernel side of
+[Android dynamic partitions](https://source.android.com/docs/core/ota/dynamic_partitions/implement).
+The host splits the ext4 fixture at 32 MiB and inserts a 1 MiB gap
+filled with 0xa5. PID 1 joins the two extents with dm-linear, stacks
+dm-verity on top and mounts the verified ext4 filesystem. It checks
+a file and reads 8 KiB across the split through both mappings. The
+extent table is generated during the build. This fixture contains no
+Android LP metadata and does not test slot selection or Android init.
+
+The host includes one extra block beyond ext4 in the SHA-256 tree and
+then changes its first byte. PID 1 must read the altered byte through
+dm-linear and get EIO for the same block through dm-verity. A kernel
+corruption message for block 16384 is expected. The test uses a local
+root digest without AVB.
+
+On the writable F2FS disk, PID 1 applies a v2 fscrypt policy with
+AES-256-XTS, AES-256-CTS and IV_INO_LBLK_64, writes a marker and
+remounts F2FS. Plaintext lookup must fail until the test key is
+restored. The host scans the raw F2FS disk for the plaintext marker
+and removes the fixtures after the test.
+
+The fixed software key is for synthetic test data only. The kernel includes
+UFS crypto, Qualcomm ICE, dm-crypt and dm-verity, but QEMU does not test
+the phone's wrappedkey_v0 path, metadata encryption, AVB or vendor keys.
+SCSI disk access stays disabled. Do not use this to mount real userdata.
+
+### WCN3990 connectivity in android-check
+
+The combined profile adds ath10k SNOC, Qualcomm GENI UART and Bluetooth
+serdev, plus the PAS, GLINK, QRTR and QMI dependencies. The imported Wi-Fi
+node spells the Linux clocks property in the singular. wireless.patch fixes
+the spelling after checksum verification and retains RPM_SMD_RF_CLK2.
+Confirm this clock choice and the shared memory reservation on the device.
+
+CI verifies the clock, shared memory, power supplies, 12 Wi-Fi interrupts
+and linked probe functions. The isolated QEMU guest checks two mac80211_hwsim
+interfaces, opens a QRTR socket and verifies that creating a virtual Bluetooth
+controller changes the HCI list from empty to hci0 with a matching sysfs
+entry. The create reply is checked when available. A raw controller can
+flush the queue during setup, so the read is nonblocking. These virtual drivers are test fixtures only.
+No over-the-air operation, pairing or firmware loading is tested.
+
+The board uses an XIAOMI/SPESN path for MPSS. The firmware path in
+wireless.txt is unverified for spes. No modem, Wi-Fi or Bluetooth firmware
+is bundled. Use a matching firmware set and verify power and clock routing
+before drawing conclusions about real connectivity.
