@@ -1,5 +1,5 @@
 set -euo pipefail
-src=$(realpath "$(dirname "$0")")
+root=$(realpath "$(dirname "$0")/..")
 mkdir -p probe
 dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
@@ -14,8 +14,8 @@ for symbol in gcc_sm6225_probe sm6225_tlmm_probe; do
 done
 test "$(make -s kernelrelease)" = 6.18.0-spes-probe
 grep -qx '# CONFIG_BLOCK is not set' .config
-"${CROSS_COMPILE}gcc" -nostdlib -static -Wl,--build-id=none -o probe-init "$src/init.S"
-usr/gen_init_cpio -t 0 "$src/initramfs.list" | gzip -n > probe/initramfs.cpio.gz
+"${CROSS_COMPILE}gcc" -nostdlib -static -Wl,--build-id=none -o probe-init "$root/initramfs/init.S"
+usr/gen_init_cpio -t 0 "$root/initramfs/initramfs.list" | gzip -n > probe/initramfs.cpio.gz
 cp "$dtb" arch/arm64/boot/Image.gz probe/
 cp .config probe/kernel.config
 mkbootimg --header_version 2 --pagesize 4096 --base 0 --kernel_offset 0x8000 \
@@ -28,9 +28,9 @@ cmp verify/dtb "$dtb"
 cmp verify/ramdisk probe/initramfs.cpio.gz
 gzip -dc verify/kernel > verify/Image
 cmp verify/Image arch/arm64/boot/Image
-bash "$src/v3.sh"
+bash "$root/scripts/package-v3.sh"
 timeout 50 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nodefaults -nographic \
  -serial stdio -no-reboot -kernel verify/Image -initrd verify/ramdisk > probe/qemu.log 2>&1
 grep -F 'SPES PROBE | Linux 6.18 | initramfs reached' probe/qemu.log
-cp "$src/README.md" probe/
+cp "$root/docs/diagnostic.md" probe/README.md
 (cd probe && sha256sum *.img *.gz *.dtb kernel.config > SHA256SUMS)
