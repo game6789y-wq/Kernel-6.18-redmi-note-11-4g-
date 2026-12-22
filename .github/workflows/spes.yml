@@ -19,7 +19,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends build-essential patch gcc-aarch64-linux-gnu flex bison bc libelf-dev libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates xz-utils qemu-system-arm git
           if [ "$PROFILE" = android-check ]; then
-            apt-get install -y --no-install-recommends linux-libc-dev-arm64-cross e2fsprogs f2fs-tools
+            apt-get install -y --no-install-recommends libc6-dev-arm64-cross e2fsprogs f2fs-tools
           fi
       - name: Fetch the precise SHA-256 commit
         run: |
