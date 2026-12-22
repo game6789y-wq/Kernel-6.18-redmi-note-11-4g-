@@ -9,7 +9,23 @@
  		audio-routing =
  				"AMIC1", "MIC BIAS1",
  				"AMIC2", "MIC BIAS2",
-@@ -313,11 +313,14 @@
+@@ -154,12 +154,9 @@
+ 				"VA SWR_MIC5", "ADC3_OUTPUT",
+ 
+ 				"TX SWR_INPUT0", "ADC1_OUTPUT",
+-				"TX SWR_INPUT4", "ADC2_OUTPUT",
+-
+-				"SpkrLeft IN", "AUX",
+-				"SpkrRight IN", "AUX";
+-
+-		aux-devs = <&left_spkr &right_spkr>;
++				"TX SWR_INPUT4", "ADC2_OUTPUT";
++
++		/* Do not defer the whole card on unconfirmed external PAs. */
+ 
+ 		mm1-dai-link {
+ 			link-name = "MultiMedia1";
+@@ -313,11 +310,14 @@
  
  		status = "okay";
  	};
@@ -26,7 +42,7 @@
  		reset-gpios = <&tlmm 92 GPIO_ACTIVE_LOW>;
  		vdd-buck-supply = <&pm6125_l14>;
  		vdd-rxtx-supply = <&pm6125_l9>;
-@@ -329,7 +332,9 @@
+@@ -329,7 +329,9 @@
  		qcom,tx-device = <&wcd937x_tx>;
  		#sound-dai-cells = <1>;
  	};
@@ -37,6 +53,24 @@
  	swr0: soundwire@a740000 {
  		compatible = "qcom,soundwire-v1.6.0";
  		reg = <0x0 0x0a740000 0x0 0x2000>;
+@@ -788,7 +790,7 @@
+ 		reg = <0x58>;
+ 		reset-gpio = <&tlmm 106 0x00>;
+ 		sound-name-prefix = "SpkrLeft";
+-		status = "okay";
++		status = "disabled";
+ 		#sound-dai-cells = <0>;
+ 	};
+ 
+@@ -798,7 +800,7 @@
+ 		reg = <0x5b>;
+ 		reset-gpio = <&tlmm 35 0x00>;
+ 		sound-name-prefix = "SpkrRight";
+-		status = "okay";
++		status = "disabled";
+ 		#sound-dai-cells = <0>;
+ 	};
+ 
 --- a/arch/arm64/boot/dts/qcom/sm6225.dtsi
 +++ b/arch/arm64/boot/dts/qcom/sm6225.dtsi
 @@ -2199,7 +2199,7 @@

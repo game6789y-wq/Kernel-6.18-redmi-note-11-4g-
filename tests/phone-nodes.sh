@@ -1,7 +1,7 @@
 # Sourced by android-check. Verify links in the compiled DTB, not source labels.
-for sym in cci_probe camss_probe sm6225_resources s5kjn1_probe wl2866d_probe \
+for sym in cci_probe camss_probe sm6225_resources s5kjn1_probe gc08a3_probe wl2866d_probe \
  sm8250_platform_probe qcom_swrm_probe wcd937x_probe wcd9370_probe \
- rx_macro_probe tx_macro_probe va_macro_probe ipa_probe rmnet_newlink; do
+ rx_macro_probe tx_macro_probe va_macro_probe qcom_pdm_probe qcom_rmtfs_mem_probe ipa_probe rmnet_newlink; do
  grep -E " [tTrRdD] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
 for opt in V4L2_CCI_I2C MEDIA_CONTROLLER SND_SOC_QDSP6 SND_SOC_WCD937X QRTR_SMD QCOM_QMI_HELPERS; do
@@ -61,6 +61,7 @@ check_node remoteproc@a400000 qcom,sm6115-adsp-pas
 check_link "$adsp" memory-region /reserved-memory/memory@53800000
 check_compat "$adsp/glink-edge/apr" qcom,apr-v2
 expect_prop "$adsp/glink-edge/apr" qcom,glink-channels apr_audio_svc
+expect_prop "$adsp/glink-edge/apr/service@3" qcom,protection-domain 'avs/audio msm/adsp/audio_pd'
 check_compat /sound qcom,qrb4210-rb2-sndcard
 check_compat /codec qcom,wcd9370-codec
 expect_prop /codec reset-gpios "$(phandle /soc@0/pinctrl@500000) 92 1"
@@ -81,8 +82,28 @@ for dir in rx tx; do
  expect_prop "/sound/wcd-$link-dai-link/codec" sound-dai \
   "$(phandle /codec) $index $(phandle "$swr") 0 $(phandle "/soc@0/$macro") 0"
 done
-echo "Unverified ADSP firmware: $(fdtget "$dtb" "$adsp" firmware-name)" | tee probe/audio.txt
+if fdtget "$dtb" /sound aux-devs >/dev/null 2>&1; then
+ echo "Unconfirmed amplifiers must not block WCD9370 probe" >&2
+ exit 1
+fi
+for spec in 58:106 5B:35; do
+ addr=${spec%:*}
+ amp=/soc@0/geniqup@4ac0000/i2c@4a84000/aw87xxx_pa_$addr@${addr,,}
+ check_compat "$amp" awinic,aw87xxx_pa
+ expect_prop "$amp" status disabled
+ expect_prop "$amp" reset-gpio "$(phandle /soc@0/pinctrl@500000) ${spec#*:} 0"
+done
+{
+ echo "Unverified ADSP firmware: $(fdtget "$dtb" "$adsp" firmware-name)"
+ echo "AW87xxx addresses and reset GPIOs checked. Amplifier model and profile unknown."
+} | tee probe/audio.txt
 
+rmtfs=/reserved-memory/memory@89b01000
+check_compat "$rmtfs" qcom,rmtfs-mem
+expect_prop "$rmtfs" qcom,client-id 1
+expect_prop "$rmtfs" qcom,vmid '15 43'
+test "$(fdtget -t x "$dtb" "$rmtfs" reg)" = '0 89b01000 0 300000'
+fdtget "$dtb" "$rmtfs" no-map >/dev/null
 ipa=/soc@0/ipa@5800000
 check_node ipa@5800000 qcom,sc7180-ipa
 check_link "$mpss" memory-region /reserved-memory/memory@4ab00000

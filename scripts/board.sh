@@ -17,6 +17,7 @@ if [[ $PROFILE == android-check ]]; then
  patch -p1 --batch --forward < "$root/board/patches/wireless.patch"
  patch -p1 --batch --forward < "$root/board/patches/audio.patch"
  patch -p1 --batch --forward < "$root/board/patches/phone.patch"
+ patch -p1 --batch --forward < "$root/board/patches/sm6225-services.patch"
  fetch_sources camera
  cp "$root/board/camera/camss-sm6225.h" drivers/media/platform/qcom/camss/
  cp "$root/board/camera/wl2866d.c" drivers/regulator/

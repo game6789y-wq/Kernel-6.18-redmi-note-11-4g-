@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Optional read-only status utility for Linux with an already running modem.
+// Read-only queries for Linux with a running modem and a known QRTR node.
 #include "radio.h"
 #include <errno.h>
 #include <stdio.h>
@@ -19,10 +19,18 @@ int main(int argc, char **argv)
     const char *cards[] = { "absent", "present", "error" };
     for (unsigned i = 0; i < s.slots; ++i)
         printf("SIM %u: %s\n", i + 1, cards[s.card[i]]);
-    if (s.registration != 255)
-        printf("NAS registration=%u LTE=%s PS-attach=%u\n", s.registration,
-               s.lte ? "listed" : "not listed", s.packet_attach);
-    if (s.connection != 255)
-        printf("WDS packet service=%u\n", s.connection);
+    if (s.registration != 255) {
+        const char *reg[] = { "not registered", "registered", "searching", "denied" };
+        printf("NAS: %s, LTE %s, packet service %s\n",
+               s.registration < 4 ? reg[s.registration] : "registration unknown",
+               s.lte ? "listed" : "not listed",
+               s.packet_attach == 1 ? "attached" :
+               s.packet_attach == 2 ? "detached" : "unknown");
+    }
+    if (s.connection != 255) {
+        const char *link[] = { "unknown", "disconnected", "connected", "suspended",
+                               "authenticating" };
+        printf("WDS: %s\n", s.connection < 5 ? link[s.connection] : "unknown");
+    }
     return rc;
 }

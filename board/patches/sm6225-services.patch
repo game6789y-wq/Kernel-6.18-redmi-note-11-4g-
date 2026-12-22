@@ -1,0 +1,35 @@
+--- a/drivers/soc/qcom/qcom_pd_mapper.c
++++ b/drivers/soc/qcom/qcom_pd_mapper.c
+@@ -574,6 +574,7 @@
+ 	{ .compatible = "qcom,sdm845", .data = sdm845_domains, },
+ 	{ .compatible = "qcom,sm4250", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6115", .data = sm6115_domains, },
++	{ .compatible = "qcom,sm6225", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6350", .data = sm6350_domains, },
+ 	{ .compatible = "qcom,sm7150", .data = sm7150_domains, },
+ 	{ .compatible = "qcom,sm7225", .data = sm6350_domains, },
+--- a/sound/soc/qcom/sm8250.c
++++ b/sound/soc/qcom/sm8250.c
+@@ -3,6 +3,7 @@
+ 
+ #include <dt-bindings/sound/qcom,q6afe.h>
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/platform_device.h>
+ #include <sound/soc.h>
+ #include <sound/soc-dapm.h>
+@@ -40,6 +41,14 @@
+ 	case USB_RX:
+ 		return qcom_snd_usb_offload_jack_setup(rtd, &data->usb_offload_jack,
+ 						       &data->usb_offload_jack_setup);
++	case RX_CODEC_DMA_RX_0:
++		/* The interpolators span -84..+40 dB. Cap the spes path at unity. */
++		if (of_machine_is_compatible("xiaomi,spes")) {
++			snd_soc_limit_volume(rtd->card, "RX_RX0 Digital Volume", 84);
++			snd_soc_limit_volume(rtd->card, "RX_RX1 Digital Volume", 84);
++			snd_soc_limit_volume(rtd->card, "RX_RX2 Digital Volume", 84);
++		}
++		fallthrough;
+ 	default:
+ 		return qcom_snd_wcd_jack_setup(rtd, &data->jack, &data->jack_setup);
+ 	}
