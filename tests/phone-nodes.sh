@@ -62,7 +62,11 @@ check_link "$adsp" memory-region /reserved-memory/memory@53800000
 check_compat "$adsp/glink-edge/apr" qcom,apr-v2
 expect_prop "$adsp/glink-edge/apr" qcom,glink-channels apr_audio_svc
 check_compat /sound qcom,qrb4210-rb2-sndcard
-check_compat /soc@0/codec qcom,wcd9370-codec
+check_compat /codec qcom,wcd9370-codec
+expect_prop /codec reset-gpios "$(phandle /soc@0/pinctrl@500000) 92 1"
+check_link /codec vdd-rxtx-supply "$rpm/regulators-0/l9"
+check_link /codec vdd-px-supply "$rpm/regulators-0/l9"
+check_link /codec vdd-buck-supply "$rpm/regulators-0/l14"
 check_node codec@a730000 qcom,sm6115-lpass-va-macro
 for dir in rx tx; do
  if [[ $dir == rx ]]; then
@@ -72,10 +76,10 @@ for dir in rx tx; do
  fi
  check_node "$macro" "qcom,sm6115-lpass-$dir-macro"
  check_compat "$swr" qcom,soundwire-v1.6.0
- check_link /soc@0/codec "qcom,$dir-device" "$swr/codec@0,$dev"
+ check_link /codec "qcom,$dir-device" "$swr/codec@0,$dev"
  check_link "$swr" clocks "/soc@0/$macro"
  expect_prop "/sound/wcd-$link-dai-link/codec" sound-dai \
-  "$(phandle /soc@0/codec) $index $(phandle "$swr") 0 $(phandle "/soc@0/$macro") 0"
+  "$(phandle /codec) $index $(phandle "$swr") 0 $(phandle "/soc@0/$macro") 0"
 done
 echo "Unverified ADSP firmware: $(fdtget "$dtb" "$adsp" firmware-name)" | tee probe/audio.txt
 
@@ -90,6 +94,10 @@ expect_prop "$mpss" qcom,smem-states "$(phandle /smp2p-mpss/master-kernel) 0"
 expect_prop "$ipa" reg-names 'ipa-reg ipa-shared gsi'
 expect_prop "$ipa" interconnect-names 'memory imem config'
 expect_prop "$ipa" qcom,gsi-loader self
+read -ra irq_cells <<< "$(fdtget "$dtb" "$ipa" interrupts-extended)"
+test "${#irq_cells[@]}" -eq 14
+test "${irq_cells[*]:1:3}" = '0 257 4'
+test "${irq_cells[*]:5:3}" = '0 259 4'
 state=$(phandle /smp2p-mpss/ipa-ap-to-modem)
 expect_prop "$ipa" qcom,smem-states "$state 0 $state 1"
 {
