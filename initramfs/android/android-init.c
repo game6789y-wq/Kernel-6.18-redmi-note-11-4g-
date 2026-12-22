@@ -1,23 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Freestanding arm64 PID 1 for QEMU only. Only generated VirtIO fixtures are attached.
-static long call(long nr, long a, long b, long c, long d, long e)
-{
-    register long x8 asm("x8") = nr;
-    register long x0 asm("x0") = a;
-    register long x1 asm("x1") = b;
-    register long x2 asm("x2") = c;
-    register long x3 asm("x3") = d;
-    register long x4 asm("x4") = e;
-    asm volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2),
-                 "r"(x3), "r"(x4) : "memory", "cc");
-    return x0;
-}
-
-#define SAY(s) call(64, 1, (long)(s), sizeof(s)-1, 0, 0)
-#define CHECK(test, label) do { if (!(test)) { SAY("FAIL " label "\n"); goto stop; } } while (0)
-#define MOUNT(dir, fs) call(40, (long)"none", (long)(dir), (long)(fs), 0, 0)
-#define OPEN(path, flags) call(56, -100, (long)(path), flags, 0, 0)
-
+// QEMU second stage, executed from verified ext4 by the initial PID 1.
+#include "init-common.h"
 #include "storage-test.h"
 #include "wireless-test.h"
 
@@ -27,6 +10,9 @@ void _start(void)
         "/binderfs/binder", "/binderfs/hwbinder", "/binderfs/vndbinder"
     };
     char enforce = 0;
+    CHECK(call(__NR_getpid, 0, 0, 0, 0, 0) == 1, "second stage PID");
+    CHECK(check_file("/system/proof", "spes-ext4", 9), "second stage system mount");
+    SAY("PASS verified /system/bin/init running as PID 1\n");
     CHECK(MOUNT("/selinux", "selinuxfs") == 0, "mount selinuxfs");
     long fd = OPEN("/selinux/enforce", 0);
     CHECK(fd >= 0, "open enforce");
@@ -48,6 +34,5 @@ void _start(void)
     CHECK(storage_test(), "storage test");
     CHECK(wireless_test(), "wireless test");
 stop:
-    call(142, 0xfee1dead, 0x28121969, 0x01234567, 0, 0);
-    for (;;) asm volatile("wfe");
+    restart();
 }

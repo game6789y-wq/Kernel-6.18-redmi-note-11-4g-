@@ -11,10 +11,12 @@ Every profile writes `qemu.log` and `kernel.config` to `linux-6.18/probe/`. The 
 | Evidence | What it establishes |
 | --- | --- |
 | `SPES PROBE \| Linux 6.18 \| initramfs reached` | The default, I/O or graphics kernel reached the [minimal init program](../initramfs/init.S). A restart after 30 seconds is expected. |
+| `PASS verified /system/bin/init running as PID 1` | The test program on the verified system partition replaced the initramfs program and retained the system mount. |
 | `PASS binder hwbinder vndbinder protocol=8` | All three Binder interfaces answered a version request. |
 | `PASS selinuxfs enforce=1` | The guest read the enforcing flag. No Android policy was loaded. |
 | `PASS dm-linear verified read across two system extents` | The guest read verified data across a gap in the virtual disk. |
 | `PASS dm-verity rejected modified block with EIO` | The deliberately altered block was rejected. A corruption message for block 16384 is expected in this test. |
+| `PASS dm-crypt AES-256-XTS F2FS remount and readback` | The control file outside the fscrypt directory survived a remount through the encrypted block mapping. |
 | `PASS F2FS plaintext lookup blocked without key` | The guest could not look up the file by its original name after remounting without the key. A separate readback check runs after the key is restored. |
 | `PASS Bluetooth VHCI device enumeration` | The virtual controller appeared in both the HCI list and sysfs. |
 
@@ -39,7 +41,9 @@ The v3 header choice follows the [reference board configuration](https://github.
 
 ## Android kernel tests
 
-The [combined profile](../tests/android-check.sh) checks the I/O and graphics drivers in one kernel alongside GENI I2C, GPI DMA, evdev, Binder and SELinux. [PID 1](../initramfs/android/android-init.c) mounts selinuxfs and binderfs, reads the enforcing flag and calls `BINDER_VERSION` on all three devices. The guest runs without the Android framework, vendor services or phone firmware.
+The [combined profile](../tests/android-check.sh) checks the I/O and graphics drivers in one kernel alongside GENI I2C, GPI DMA, evdev, Binder and SELinux. The [first stage](../initramfs/android/first-stage.c) mounts devtmpfs, identifies the two VirtIO disks by their generated sizes and mounts verified ext4 at `/system`. It then calls `execve` on `/system/bin/init`. The [second stage](../initramfs/android/android-init.c) checks that it is PID 1 and can read the system proof file. Both executables are small, static test programs. The image contains no AOSP init, Android fstab parser or SELinux policy transition.
+
+The second stage mounts selinuxfs and binderfs, reads the enforcing flag and calls `BINDER_VERSION` on all three devices. The guest runs without the Android framework, vendor services or phone firmware.
 
 ### Touch input
 
@@ -54,7 +58,11 @@ The [host tests](../tests/test-fts.c) exercise ten touch slots. When a contact i
 The [reference fstab](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/init/fstab.qcom) describes logical ext4 system partitions, ext4 metadata and F2FS userdata. The [storage test](../initramfs/android/storage-test.h) uses two disposable VirtIO disks. SCSI disk and passthrough access stay disabled.
 
 - **System.** The [fixture generator](../tests/verity-fixture.py) splits a 64 MiB ext4 filesystem at 32 MiB, inserts a 1 MiB gap filled with `0xa5` and adds a test block and a SHA-256 tree. The [guest](../initramfs/android/verity-test.h) joins the extents with dm-linear, mounts ext4 through dm-verity, checks a file and reads 8 KiB across the split. It must read an altered byte below verity and receive `EIO` above it. The generated table models the kernel side of [dynamic partitions](https://source.android.com/docs/core/ota/dynamic_partitions/implement). Android LP metadata, slot selection and AVB are outside this test.
-- **Userdata.** PID 1 applies an fscrypt v2 policy with AES-256-XTS, AES-256-CTS and `IV_INO_LBLK_64`, writes a marker and remounts F2FS. The name lookup must fail until the test key is restored. The host checks the raw disk for plaintext and removes the fixtures. The fixed software key is only for synthetic data. UFS crypto, Qualcomm ICE and dm-crypt are built in. Hardware-wrapped keys, metadata encryption and vendor keys remain untested.
+- **Userdata.** A [host helper](../tests/crypt-fixture.c) uses OpenSSL to encrypt a fresh 256 MiB F2FS image for each run. The guest opens a writable dm-crypt mapping using AES-256-XTS with plain64 and 512-byte sectors. It writes a control file and a second file under an fscrypt v2 policy with AES-256-XTS, AES-256-CTS and `IV_INO_LBLK_64`. After remount, only the control file should be readable until the fscrypt key is restored.
+
+The host checks that neither marker appears on the raw userdata disk. After decrypting only the block layer, it must find the control marker and still find no fscrypt marker. See `storage.txt` for both checks. The per-run block key is built into the temporary test executable. The file key is deterministic. Both are for disposable fixtures only. The build removes the temporary images and exports no keys.
+
+UFS crypto and Qualcomm ICE are compiled in. This test does not implement Android vold, hardware-wrapped keys or the phone’s metadata encryption setup.
 
 ### Wi-Fi and Bluetooth
 
