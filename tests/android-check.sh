@@ -35,30 +35,49 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
   echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
-cp "$root/initramfs/initramfs.list" android.list
-printf "dir /sys 0755 0 0\n" >> android.list
+# Only the vendor ramdisk supplies the mount points for the two stages.
+printf "dir /sys 0755 0 0\n" > android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
 printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
 fixtures=$(mktemp -d)
 trap 'rm -rf "$fixtures"' EXIT
-mkdir "$fixtures/root"
+# Only the temporary test programs receive the per-run dm-crypt key.
+python3 -c 'import secrets; print("#define FIXTURE_KEY \"" + secrets.token_hex(64) + "\"")' > "$fixtures/crypt-fixture.h"
+gcc -O2 -Wall -Werror -I"$fixtures" "$root/tests/crypt-fixture.c" -lcrypto -o "$fixtures/crypt"
+truncate -s 256M "$fixtures/data.img"
+mkfs.f2fs -f -O encrypt "$fixtures/data.img"
+"$fixtures/crypt" encrypt < "$fixtures/data.img" > "$fixtures/userdata.img"
+
+build_guest() {
+ "${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
+  -Wl,--build-id=none -o "$2" "$root/initramfs/android/$1"
+}
+mkdir -p "$fixtures/root/bin"
+build_guest android-init.c "$fixtures/root/bin/init"
 printf spes-ext4 > "$fixtures/root/proof"
 truncate -s 64M "$fixtures/system.img"
 mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
 python3 "$root/tests/verity-fixture.py" "$fixtures/system.img" "$fixtures/super.img" > "$fixtures/verity-fixture.h"
-"${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
- -Wl,--build-id=none -o probe-init "$root/initramfs/android/android-init.c"
-truncate -s 256M "$fixtures/data.img"
-mkfs.f2fs -f -O encrypt "$fixtures/data.img"
-usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
+build_guest first-stage.c probe-init
+usr/gen_init_cpio -t 0 "$root/initramfs/initramfs.list" | gzip -n > "$fixtures/generic.gz"
+usr/gen_init_cpio -t 0 android.list | gzip -n > "$fixtures/vendor.gz"
+check="$fixtures/unpacked"
+bash "$root/scripts/package-v3.sh" "$fixtures/images" "$check" "$fixtures/generic.gz" "$fixtures/vendor.gz"
+gzip -dc "$check/v3/kernel" > "$fixtures/Image"
+cmp "$fixtures/Image" arch/arm64/boot/Image
+# v3 loads the vendor ramdisk first and appends the generic ramdisk.
+cat "$check/vendor/vendor_ramdisk" "$check/v3/ramdisk" > "$fixtures/combined.gz"
 timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
  -drive if=none,id=sys,file="$fixtures/super.img",format=raw,readonly=on \
  -device virtio-blk-device,drive=sys \
- -drive if=none,id=userdata,file="$fixtures/data.img",format=raw \
+ -drive if=none,id=userdata,file="$fixtures/userdata.img",format=raw \
  -device virtio-blk-device,drive=userdata -device virtio-rng-device \
- -serial stdio -no-reboot -kernel arch/arm64/boot/Image -initrd android-initramfs.gz \
+ -serial stdio -no-reboot -kernel "$fixtures/Image" -initrd "$fixtures/combined.gz" \
  > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
-tail -16 probe/qemu.log
+tail -24 probe/qemu.log
+grep -F 'PASS first stage mounted verified system' probe/qemu.log
+grep -F 'PASS verified /system/bin/init running as PID 1' probe/qemu.log
+grep -F 'PASS dm-crypt AES-256-XTS F2FS remount and readback' probe/qemu.log
 grep -F "PASS mac80211_hwsim wlan0 and wlan1" probe/qemu.log
 grep -F "PASS Qualcomm IPC Router socket" probe/qemu.log
 grep -F "PASS Bluetooth VHCI device enumeration" probe/qemu.log
@@ -69,11 +88,22 @@ grep -F 'PASS dm-verity rejected modified block with EIO' probe/qemu.log
 grep -F 'PASS ext4 read-only fixture through dm-verity' probe/qemu.log
 grep -F 'PASS F2FS plaintext lookup blocked without key' probe/qemu.log
 grep -F 'PASS F2FS fscrypt v2 AES-256-XTS/CTS remount and readback' probe/qemu.log
-if LC_ALL=C grep -aFq 'SPES-FSCRYPT-V2-ROUNDTRIP-6.18' "$fixtures/data.img"; then
- echo "Unexpected plaintext in F2FS image" >&2
- exit 1
-else
- test "$?" -eq 1
-fi
-echo 'PASS no plaintext marker on the raw F2FS disk' | tee probe/storage.txt
+# Check both layers independently. A grep I/O error is a test failure.
+expect_absent() {
+ if LC_ALL=C grep -aFq "$1" "$2"; then
+  echo "Unexpected plaintext in ${2##*/}" >&2
+  exit 1
+ else
+  test "$?" -eq 1
+ fi
+}
+block_marker=SPES-DM-CRYPT-6.18-ROUNDTRIP
+file_marker=SPES-FSCRYPT-V2-ROUNDTRIP-6.18
+expect_absent "$block_marker" "$fixtures/userdata.img"
+expect_absent "$file_marker" "$fixtures/userdata.img"
+echo 'PASS no plaintext markers on the raw dm-crypt disk' | tee probe/storage.txt
+"$fixtures/crypt" decrypt < "$fixtures/userdata.img" > "$fixtures/data.img"
+LC_ALL=C grep -aFq "$block_marker" "$fixtures/data.img"
+expect_absent "$file_marker" "$fixtures/data.img"
+echo 'PASS only the control file is visible after block decryption' | tee -a probe/storage.txt
 cp .config probe/kernel.config

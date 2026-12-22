@@ -28,6 +28,7 @@ Each listed file should report `OK`. This compares the payloads with the include
 | `sm6225-xiaomi-spes-sm5602.dtb` | Device tree built for the target board. QEMU uses its own tree |
 | `spes-6.18-probe-v2.img` | Standalone v2 container for checking the image layout |
 | `boot-spes-probe.img` and `vendor_boot-spes-probe.img` | v3 pair with an empty vendor ramdisk |
+| `layout.txt` | v3 section sizes, partition limits and address differences from the reference board |
 | `header.txt`, `boot-header.txt`, `vendor-header.txt` | Header information from the unpacked images |
 
 The offsets are experimental. This archive contains no Android installer, matching DTBO or vendor firmware. See the [project and test results](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-) for current progress.
