@@ -12,6 +12,7 @@ mkdir probe
 source "$root/tests/io-nodes.sh"
 source "$root/tests/graphics-nodes.sh"
 source "$root/tests/wireless-nodes.sh"
+source "$root/tests/phone-nodes.sh"
 for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done

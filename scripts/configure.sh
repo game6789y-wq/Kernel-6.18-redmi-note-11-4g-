@@ -40,7 +40,17 @@ if [[ $PROFILE == android-check ]]; then
   NET INET UNIX AUDIT SECURITY SECURITY_NETWORK SECURITY_SELINUX
   ANDROID_BINDER_IPC ANDROID_BINDERFS INPUT INPUT_EVDEV INPUT_TOUCHSCREEN TOUCHSCREEN_SPES_FTS
   DMADEVICES QCOM_GPI_DMA QCOM_GENI_SE I2C I2C_QCOM_GENI
+  MEDIA_SUPPORT MEDIA_SUPPORT_FILTER MEDIA_CAMERA_SUPPORT MEDIA_PLATFORM_SUPPORT
+  MEDIA_PLATFORM_DRIVERS V4L_PLATFORM_DRIVERS VIDEO_DEV VIDEO_CAMERA_SENSOR
+  I2C_QCOM_CCI VIDEO_QCOM_CAMSS VIDEO_S5KJN1 REGULATOR_WL2866D PM_OPP
+  MEDIA_TEST_SUPPORT V4L_TEST_DRIVERS VIDEO_VIVID
+  SOUND SND SND_DRIVERS SND_ALOOP SND_SOC SND_SOC_QCOM QCOM_APR SND_SOC_SM8250
+  SOUNDWIRE SOUNDWIRE_QCOM SND_SOC_WCD937X_SDW SM_LPASSCC_6115
+  PINCTRL_LPASS_LPI PINCTRL_SM6115_LPASS_LPI
+  SND_SOC_LPASS_RX_MACRO SND_SOC_LPASS_TX_MACRO SND_SOC_LPASS_VA_MACRO
+  ETHERNET NET_VENDOR_QUALCOMM QCOM_IPA RMNET IPV6 NET_CORE DUMMY
  )
+ scripts/config -d VIDEO_VIVID_OSD -d VIDEO_VIVID_CEC --set-val VIDEO_VIVID_MAX_DEVS 1
  scripts/config -d SECURITY_SELINUX_DEVELOP --set-str LSM selinux \
   --set-str ANDROID_BINDER_DEVICES 'binder,hwbinder,vndbinder'
 fi
@@ -49,7 +59,11 @@ for opt in PRINTK BUG KALLSYMS ARCH_QCOM MULTIUSER POSIX_TIMERS HIGH_RES_TIMERS 
 done
 suffix=probe
 if [[ $PROFILE != diagnostic-only ]]; then suffix=$PROFILE; fi
-scripts/config --set-str LOCALVERSION "-spes-$suffix" --set-str CMDLINE 'console=tty0 console=ttyAMA0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=30' -e CMDLINE_FORCE --set-val NR_CPUS 8
+cmdline='console=tty0 console=ttyAMA0 loglevel=7 clk_ignore_unused pd_ignore_unused regulator_ignore_unused panic=30'
+if [[ $PROFILE == android-check ]]; then
+ cmdline+=' vivid.node_types=1 vivid.num_inputs=1'
+fi
+scripts/config --set-str LOCALVERSION "-spes-$suffix" --set-str CMDLINE "$cmdline" -e CMDLINE_FORCE --set-val NR_CPUS 8
 make olddefconfig
 for opt in "${required[@]}" QCOM_GDSC; do
  grep -qx "CONFIG_$opt=y" .config || { echo "Missing built-in $opt" >&2; exit 1; }
