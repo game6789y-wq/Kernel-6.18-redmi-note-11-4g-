@@ -20,11 +20,11 @@ Every profile writes `qemu.log` and `kernel.config` to `linux-6.18/probe/`. The 
 | `PASS F2FS plaintext lookup blocked without key` | The guest could not look up the file by its original name after remounting without the key. A separate readback check runs after the key is restored. |
 | `PASS Bluetooth VHCI device enumeration` | The virtual controller appeared in both the HCI list and sysfs. |
 
-The `android-check` artifact also has `decoder.txt`, `touch.txt`, `storage.txt` and `wireless.txt`. These separate host-side checks and device-tree findings from runtime messages.
+Read the [camera, audio and cellular guide](phone.md) for the V4L2, ALSA, QRTR and RMNET results and the limits of each check. The `android-check` artifact also has `decoder.txt`, `touch.txt`, `storage.txt` and `wireless.txt`. These separate host-side checks and device-tree findings from runtime messages.
 
 ## Shared board support
 
-[build.sh](../build.sh) checks the Linux 6.18 archive with SHA-256. The [board preparation script](../scripts/board.sh) imports the [seven board files](../board/board.sha256) from [GuidixX’s pinned SM6225 kernel](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/tree/b19df8dc65fe015a18b626b634d0750d66b41c33) and verifies them before patching. Both the graphics and Android profiles also import [three graphics files](../board/graphics.sha256).
+[build.sh](../build.sh) checks the Linux 6.18 archive with SHA-256. The [board preparation script](../scripts/board.sh) imports the [seven board files](../board/board.sha256) from [GuidixX’s pinned SM6225 kernel](https://github.com/GuidixX/kernel_xiaomi_sm6225-mainline/tree/b19df8dc65fe015a18b626b634d0750d66b41c33) and verifies them before patching. Both the graphics and Android profiles also import [three graphics files](../board/graphics.sha256). The Android profile imports the [S5KJN1 driver](../board/camera.sha256) from the same pinned revision.
 
 The target device tree must declare `xiaomi,spes` and `qcom,sm6225`. The board uses the SM6225 global clock controller (GCC), TLMM pin control, RPM clocks over GLINK, PM6125 regulators and the APCS mailbox. [Kernel configuration checks](../scripts/configure.sh) ensure the required drivers survive `olddefconfig`. The diagnostic command line keeps unused regulators enabled while some consumers are missing.
 
@@ -86,4 +86,4 @@ The MPSS firmware path contains `XIAOMI/SPESN`. Confirm the path for `spes`, the
 
 ## Before an Android release
 
-Confirm the exact board and battery variant, boot chain, DTBO and memory reservations. Validate clocks, pin control, power, display, input, storage, USB and radios on the phone. Android still needs matching first-stage init, vendor modules, firmware, policy and storage integration. Boot and recovery both need physical testing before releasing an installer.
+Confirm the exact board and battery variant, boot chain, DTBO and memory reservations. Validate clocks, pin control, power, display, input, storage, USB, cameras, microphones, speakers, SIM detection, registration and mobile data on the phone. Android still needs matching first-stage init, vendor modules, firmware, policy and storage integration. Boot and recovery both need physical testing before releasing an installer.

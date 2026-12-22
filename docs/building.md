@@ -13,10 +13,10 @@ apt-get update
 apt-get install -y --no-install-recommends \
   build-essential patch gcc-aarch64-linux-gnu flex bison bc libelf-dev \
   libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates \
-  xz-utils qemu-system-arm git linux-libc-dev-arm64-cross e2fsprogs f2fs-tools
+  xz-utils qemu-system-arm git libc6-dev-arm64-cross e2fsprogs f2fs-tools
 ```
 
-The last three packages are needed only for `android-check`. Make sure `/usr/sbin` is on your `PATH` so the filesystem tools can be found.
+The last three packages are needed only for `android-check`. The cross libc package supplies static linking support and pulls in the arm64 Linux headers for the guest tests. Make sure `/usr/sbin` is on your `PATH` so the filesystem tools can be found.
 
 ## Get the source
 

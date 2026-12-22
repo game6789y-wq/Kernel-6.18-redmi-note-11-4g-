@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Compile-only candidate for the K7T S5KJN1 rear module. Wiring adapted from
+ * sm6225-xiaomi-spesn.dts (GuidixX b19df8dc65fe). The SM5602 board has not
+ * been measured. Keep this separate from both the shipped and boot-tested DT.
+ */
+#include "sm6225-xiaomi-spes-sm5602.dts"
+
+&tlmm {
+	spes_cam_clk: cam-mclk0-state {
+		pins = "gpio20";
+		function = "cam_mclk";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	spes_cam_reset: cam-reset-state {
+		pins = "gpio18";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	spes_cam_pmic: cam-pmic-state {
+		pins = "gpio26";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+};
+
+&i2c1 {
+	pmic@28 {
+		compatible = "ovti,wl2866d";
+		reg = <0x28>;
+		enable-gpios = <&tlmm 26 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&spes_cam_pmic>;
+
+		regulators {
+			cam_dvdd: dvdd2 {
+				regulator-name = "cam-dvdd2";
+				regulator-min-microvolt = <1050000>;
+				regulator-max-microvolt = <1050000>;
+			};
+
+			cam_avdd: avdd1 {
+				regulator-name = "cam-avdd1";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+			};
+
+			cam_afvdd: avdd2 {
+				regulator-name = "cam-avdd2";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+			};
+		};
+	};
+};
+
+&cci {
+	status = "okay";
+};
+
+&cci_i2c0 {
+	camera@10 {
+		compatible = "samsung,s5kjn1";
+		reg = <0x10>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&spes_cam_clk &spes_cam_reset>;
+		reset-gpios = <&tlmm 18 GPIO_ACTIVE_LOW>;
+		vdda-supply = <&cam_avdd>;
+		vddd-supply = <&cam_dvdd>;
+		afvdd-supply = <&cam_afvdd>;
+		clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
+		clock-names = "mclk";
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
+		assigned-clock-rates = <24000000>;
+
+		port {
+			rear_out: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <700000000>;
+				remote-endpoint = <&rear_in>;
+			};
+		};
+	};
+};
+
+&camss {
+	status = "okay";
+
+	ports {
+		port@0 {
+			rear_in: endpoint {
+				data-lanes = <1 2 3 4>;
+				remote-endpoint = <&rear_out>;
+			};
+		};
+	};
+};

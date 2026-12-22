@@ -1,0 +1,157 @@
+--- a/drivers/media/i2c/s5kjn1.c
++++ b/drivers/media/i2c/s5kjn1.c
+@@ -985,7 +985,6 @@
+ }
+ 
+ static int s5kjn1_set_pad_format(struct v4l2_subdev *sd,
+-				 const struct v4l2_subdev_client_info *ci,
+ 				 struct v4l2_subdev_state *state,
+ 				 struct v4l2_subdev_format *fmt)
+ {
+@@ -1066,7 +1065,6 @@
+ }
+ 
+ static int s5kjn1_get_selection(struct v4l2_subdev *sd,
+-				const struct v4l2_subdev_client_info *ci,
+ 				struct v4l2_subdev_state *sd_state,
+ 				struct v4l2_subdev_selection *sel)
+ {
+@@ -1104,7 +1102,7 @@
+ 		},
+ 	};
+ 
+-	s5kjn1_set_pad_format(sd, NULL, state, &fmt);
++	s5kjn1_set_pad_format(sd, state, &fmt);
+ 
+ 	return 0;
+ }
+@@ -1295,7 +1293,7 @@
+ 	unsigned long freq;
+ 	int ret;
+ 
+-	s5kjn1 = devm_kzalloc_obj(&client->dev, *s5kjn1);
++	s5kjn1 = devm_kzalloc(&client->dev, sizeof(*s5kjn1), GFP_KERNEL);
+ 	if (!s5kjn1)
+ 		return -ENOMEM;
+ 
+--- a/drivers/media/i2c/Kconfig
++++ b/drivers/media/i2c/Kconfig
+@@ -733,6 +733,11 @@
+ 	  This is a V4L2 sensor driver for Samsung S5C73M3
+ 	  8 Mpixel camera.
+ 
++config VIDEO_S5KJN1
++	tristate "Samsung S5KJN1 sensor support"
++	depends on GPIOLIB
++	select V4L2_CCI_I2C
++
+ config VIDEO_S5K5BAF
+ 	tristate "Samsung S5K5BAF sensor support"
+ 	help
+--- a/drivers/media/i2c/Makefile
++++ b/drivers/media/i2c/Makefile
+@@ -124,6 +124,7 @@
+ obj-$(CONFIG_VIDEO_RDACM21) += rdacm21.o
+ obj-$(CONFIG_VIDEO_RJ54N1) += rj54n1cb0c.o
+ obj-$(CONFIG_VIDEO_S5C73M3) += s5c73m3/
++obj-$(CONFIG_VIDEO_S5KJN1) += s5kjn1.o
+ obj-$(CONFIG_VIDEO_S5K5BAF) += s5k5baf.o
+ obj-$(CONFIG_VIDEO_S5K6A3) += s5k6a3.o
+ obj-$(CONFIG_VIDEO_SAA6588) += saa6588.o
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -1780,6 +1780,11 @@
+ 	  This driver provides support for the VQMMC LDO I/0
+ 	  voltage regulator of the IPQ4019 SD/EMMC controller.
+ 
++config REGULATOR_WL2866D
++	tristate "WL2866D camera voltage regulators"
++	depends on I2C && GPIOLIB && OF
++	select REGMAP_I2C
++
+ config REGULATOR_WM831X
+ 	tristate "Wolfson Microelectronics WM831x PMIC regulators"
+ 	depends on MFD_WM831X
+--- a/drivers/regulator/Makefile
++++ b/drivers/regulator/Makefile
+@@ -204,6 +204,7 @@
+ obj-$(CONFIG_REGULATOR_VCTRL) += vctrl-regulator.o
+ obj-$(CONFIG_REGULATOR_VEXPRESS) += vexpress-regulator.o
+ obj-$(CONFIG_REGULATOR_VQMMC_IPQ4019) += vqmmc-ipq4019-regulator.o
++obj-$(CONFIG_REGULATOR_WL2866D) += wl2866d.o
+ obj-$(CONFIG_REGULATOR_WM831X) += wm831x-dcdc.o
+ obj-$(CONFIG_REGULATOR_WM831X) += wm831x-isink.o
+ obj-$(CONFIG_REGULATOR_WM831X) += wm831x-ldo.o
+--- a/drivers/media/platform/qcom/camss/camss.c
++++ b/drivers/media/platform/qcom/camss/camss.c
+@@ -34,6 +34,8 @@
+ 
+ static const struct parent_dev_ops vfe_parent_dev_ops;
+ 
++#include "camss-sm6225.h"
++
+ static const struct camss_subdev_resources csiphy_res_8x16[] = {
+ 	/* CSIPHY0 */
+ 	{
+@@ -4187,6 +4189,12 @@
+ 	if (ret < 0)
+ 		return ret;
+ 
++	if (camss->res == &sm6225_resources) {
++		ret = sm6225_camss_opp_init(dev);
++		if (ret)
++			return dev_err_probe(dev, ret, "CAMSS OPP setup failed\n");
++	}
++
+ 	ret = camss_configure_pd(camss);
+ 	if (ret < 0) {
+ 		dev_err(dev, "Failed to configure power domains: %d\n", ret);
+@@ -4470,6 +4478,7 @@
+ 	{ .compatible = "qcom,msm8916-camss", .data = &msm8916_resources },
+ 	{ .compatible = "qcom,msm8953-camss", .data = &msm8953_resources },
+ 	{ .compatible = "qcom,msm8996-camss", .data = &msm8996_resources },
++	{ .compatible = "qcom,sm6225-camss", .data = &sm6225_resources },
+ 	{ .compatible = "qcom,qcm2290-camss", .data = &qcm2290_resources },
+ 	{ .compatible = "qcom,qcs8300-camss", .data = &qcs8300_resources },
+ 	{ .compatible = "qcom,sa8775p-camss", .data = &sa8775p_resources },
+@@ -4498,6 +4507,9 @@
+ 			return ret;
+ 	}
+ 
++	if (camss->res == &sm6225_resources)
++		return dev_pm_opp_set_rate(dev, 0);
++
+ 	return 0;
+ }
+ 
+@@ -4508,15 +4520,29 @@
+ 	int i;
+ 	int ret;
+ 
++	if (camss->res == &sm6225_resources) {
++		ret = dev_pm_opp_set_rate(dev, 460800000);
++		if (ret)
++			return ret;
++		usleep_range(1000, 2000);
++	}
++
+ 	for (i = 0; i < camss->res->icc_path_num; i++) {
+ 		ret = icc_set_bw(camss->icc_path[i],
+ 				 icc_res[i].icc_bw_tbl.avg,
+ 				 icc_res[i].icc_bw_tbl.peak);
+ 		if (ret)
+-			return ret;
++			goto rollback;
+ 	}
+ 
+ 	return 0;
++
++rollback:
++	while (--i >= 0)
++		icc_set_bw(camss->icc_path[i], 0, 0);
++	if (camss->res == &sm6225_resources)
++		dev_pm_opp_set_rate(dev, 0);
++	return ret;
+ }
+ 
+ static const struct dev_pm_ops camss_pm_ops = {

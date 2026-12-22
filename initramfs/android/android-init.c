@@ -4,6 +4,22 @@
 #include "storage-test.h"
 #include "wireless-test.h"
 
+/* Run the libc-based media and radio checks as a child. Keep the verified
+ * second stage as PID 1 so it can report an abnormal exit and restart. */
+static int phone_test(void)
+{
+    static const char *const argv[] = { "/system/bin/phone-test", 0 };
+    static const char *const env[] = { 0 };
+    int status = -1;
+    long pid = call(__NR_clone, 17 /* SIGCHLD */, 0, 0, 0, 0);
+    if (!pid) {
+        call(__NR_execve, (long)argv[0], (long)argv, (long)env, 0, 0);
+        call(__NR_exit, 127, 0, 0, 0, 0);
+    }
+    return pid > 0 && call(__NR_wait4, pid, (long)&status, 0, 0, 0) == pid &&
+           status == 0;
+}
+
 void _start(void)
 {
     static const char *const nodes[] = {
@@ -33,6 +49,8 @@ void _start(void)
     SAY("PASS binder hwbinder vndbinder protocol=8\n");
     CHECK(storage_test(), "storage test");
     CHECK(wireless_test(), "wireless test");
+    CHECK(phone_test(), "media and cellular test process");
+    SAY("PASS media and cellular test process\n");
 stop:
     restart();
 }

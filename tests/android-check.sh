@@ -12,6 +12,7 @@ mkdir probe
 source "$root/tests/io-nodes.sh"
 source "$root/tests/graphics-nodes.sh"
 source "$root/tests/wireless-nodes.sh"
+source "$root/tests/phone-nodes.sh"
 for sym in geni_i2c_probe gpi_probe spes_fts_probe; do
  grep -E " [tT] $sym$" verify-symbols.txt | tee -a probe/symbols.txt
 done
@@ -54,6 +55,14 @@ build_guest() {
 }
 mkdir -p "$fixtures/root/bin"
 build_guest android-init.c "$fixtures/root/bin/init"
+gcc -O2 -Wall -Wextra -Werror -I"$root/tools" "$root/tests/test-radio.c" \
+ "$root/tools/radio.c" -o "$fixtures/test-radio"
+"$fixtures/test-radio" | tee -a probe/cellular.txt
+"${CROSS_COMPILE}gcc" -Os -static -Wall -Wextra -Werror -I"$root/tools" \
+ -DQEMU_RADIO "$root/tests/"{phone-guest,rmnet-guest,test-radio}.c \
+ "$root/tools/radio.c" -o "$fixtures/root/bin/phone-test"
+"${CROSS_COMPILE}gcc" -Os -static -Wall -Wextra -Werror \
+ "$root/tools/"{spes-radio,radio}.c -o "$fixtures/spes-radio"
 printf spes-ext4 > "$fixtures/root/proof"
 truncate -s 64M "$fixtures/system.img"
 mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
@@ -74,7 +83,13 @@ timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nogra
  -device virtio-blk-device,drive=userdata -device virtio-rng-device \
  -serial stdio -no-reboot -kernel "$fixtures/Image" -initrd "$fixtures/combined.gz" \
  > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
-tail -24 probe/qemu.log
+tail -40 probe/qemu.log
+grep -F 'PASS V4L2 vivid YUYV frame' probe/qemu.log
+grep -F 'PASS ALSA Loopback S16_LE playback and capture' probe/qemu.log
+grep -F 'PASS QRTR simulated UIM SIM1 present SIM2 absent' probe/qemu.log
+grep -F 'PASS QRTR simulated NAS LTE and WDS connected' probe/qemu.log
+grep -F 'PASS RMNET mux 7 UDP transmit to dummy0' probe/qemu.log
+grep -F 'PASS media and cellular test process' probe/qemu.log
 grep -F 'PASS first stage mounted verified system' probe/qemu.log
 grep -F 'PASS verified /system/bin/init running as PID 1' probe/qemu.log
 grep -F 'PASS dm-crypt AES-256-XTS F2FS remount and readback' probe/qemu.log
