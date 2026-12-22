@@ -32,7 +32,17 @@ The target device tree must declare `xiaomi,spes` and `qcom,sm6225`. The board u
 
 The [packaging scripts](../scripts/package.sh) unpack the v2 image and [v3 image pair](../scripts/package-v3.sh) and compare the kernel, ramdisk and DTB with the build outputs. QEMU boots the extracted kernel and ramdisk. The test checks the image contents without running the Xiaomi bootloader.
 
-The v3 header choice follows the [reference board configuration](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/BoardConfig.mk). The vendor ramdisk is empty. Acceptance of v2 and the experimental offsets on a phone is unknown. See [the archive guide](diagnostic.md) for filenames and checksum verification.
+The v3 header choice follows the [reference board configuration](https://github.com/Shaddowalker-26/android_device_xiaomi_spes/blob/7faa95331c85ee9568752ce40bb66f9df4d22c5d/BoardConfig.mk). In this diagnostic pair the vendor ramdisk is empty. Acceptance of v2 and the experimental offsets on a phone is unknown. See [the archive guide](diagnostic.md) for filenames and checksum verification.
+
+### Inspect a v3 boot pair
+
+Both `diagnostic-only` and `android-check` write `layout.txt`. The [layout check](../tests/boot_layout.py) reads both headers and checks page-rounded section lengths against the files and the reference limits (128 MiB for boot, 96 MiB for vendor_boot). Generated images must end at the last padded section. The kernel address matches the reference. The experimental ramdisk and tags addresses differ. The reference targets Linux 4.19, so the check reports differences without changing the 6.18 load addresses.
+
+To inspect local copies of a matching ROM pair, run the following from the repository root. The command only reads the headers and file sizes. It reports any trailing bytes, including possible padding or signing data. It cannot authenticate the images, establish that they belong together or verify that the bootloader can load them.
+
+```bash
+python3 tests/boot_layout.py /path/to/boot.img /path/to/vendor_boot.img
+```
 
 ### I/O and display
 
@@ -41,7 +51,9 @@ The v3 header choice follows the [reference board configuration](https://github.
 
 ## Android kernel tests
 
-The [combined profile](../tests/android-check.sh) checks the I/O and graphics drivers in one kernel alongside GENI I2C, GPI DMA, evdev, Binder and SELinux. The [first stage](../initramfs/android/first-stage.c) mounts devtmpfs, identifies the two VirtIO disks by their generated sizes and mounts verified ext4 at `/system`. It then calls `execve` on `/system/bin/init`. The [second stage](../initramfs/android/android-init.c) checks that it is PID 1 and can read the system proof file. Both executables are small, static test programs. The image contains no AOSP init, Android fstab parser or SELinux policy transition.
+The [combined profile](../tests/android-check.sh) checks the I/O and graphics drivers in one kernel alongside GENI I2C, GPI DMA, evdev, Binder and SELinux. For this profile the build creates a temporary v3 pair and compares the unpacked kernel, both ramdisks and DTB byte for byte. The vendor ramdisk supplies the mount points. The generic ramdisk supplies `/init` and the console. QEMU uses the extracted kernel with the vendor ramdisk followed by the generic ramdisk, and still supplies its own DTB. The temporary images are deleted.
+
+The [first stage](../initramfs/android/first-stage.c) mounts devtmpfs, identifies the two VirtIO disks by their generated sizes and mounts verified ext4 at `/system`. It then calls `execve` on `/system/bin/init`. The [second stage](../initramfs/android/android-init.c) checks that it is PID 1 and can read the system proof file. Both executables are small, static test programs. The image contains no AOSP init, Android fstab parser or SELinux policy transition.
 
 The second stage mounts selinuxfs and binderfs, reads the enforcing flag and calls `BINDER_VERSION` on all three devices. The guest runs without the Android framework, vendor services or phone firmware.
 

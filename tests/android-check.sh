@@ -35,8 +35,8 @@ test "$(fdtget "$dtb" "$touch" focaltech,max-touch-number)" = 10
   echo "IRQ mismatch. Experimental driver uses focaltech,irq-gpio."
  fi
 } | tee probe/touch.txt
-cp "$root/initramfs/initramfs.list" android.list
-printf "dir /sys 0755 0 0\n" >> android.list
+# Only the vendor ramdisk supplies the mount points for the two stages.
+printf "dir /sys 0755 0 0\n" > android.list
 printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
 printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
 fixtures=$(mktemp -d)
@@ -59,13 +59,20 @@ truncate -s 64M "$fixtures/system.img"
 mkfs.ext4 -q -F -b 4096 -d "$fixtures/root" "$fixtures/system.img"
 python3 "$root/tests/verity-fixture.py" "$fixtures/system.img" "$fixtures/super.img" > "$fixtures/verity-fixture.h"
 build_guest first-stage.c probe-init
-usr/gen_init_cpio -t 0 android.list | gzip -n > android-initramfs.gz
+usr/gen_init_cpio -t 0 "$root/initramfs/initramfs.list" | gzip -n > "$fixtures/generic.gz"
+usr/gen_init_cpio -t 0 android.list | gzip -n > "$fixtures/vendor.gz"
+check="$fixtures/unpacked"
+bash "$root/scripts/package-v3.sh" "$fixtures/images" "$check" "$fixtures/generic.gz" "$fixtures/vendor.gz"
+gzip -dc "$check/v3/kernel" > "$fixtures/Image"
+cmp "$fixtures/Image" arch/arm64/boot/Image
+# v3 loads the vendor ramdisk first and appends the generic ramdisk.
+cat "$check/vendor/vendor_ramdisk" "$check/v3/ramdisk" > "$fixtures/combined.gz"
 timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
  -drive if=none,id=sys,file="$fixtures/super.img",format=raw,readonly=on \
  -device virtio-blk-device,drive=sys \
  -drive if=none,id=userdata,file="$fixtures/userdata.img",format=raw \
  -device virtio-blk-device,drive=userdata -device virtio-rng-device \
- -serial stdio -no-reboot -kernel arch/arm64/boot/Image -initrd android-initramfs.gz \
+ -serial stdio -no-reboot -kernel "$fixtures/Image" -initrd "$fixtures/combined.gz" \
  > probe/qemu.log 2>&1 || { tail -60 probe/qemu.log; exit 1; }
 tail -24 probe/qemu.log
 grep -F 'PASS first stage mounted verified system' probe/qemu.log

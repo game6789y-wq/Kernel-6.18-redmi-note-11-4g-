@@ -28,6 +28,7 @@ cmp verify/dtb "$dtb"
 cmp verify/ramdisk probe/initramfs.cpio.gz
 gzip -dc verify/kernel > verify/Image
 cmp verify/Image arch/arm64/boot/Image
+python3 -B "$root/tests/test-boot-layout.py"
 bash "$root/scripts/package-v3.sh"
 timeout 50 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nodefaults -nographic \
  -serial stdio -no-reboot -kernel verify/Image -initrd verify/ramdisk > probe/qemu.log 2>&1

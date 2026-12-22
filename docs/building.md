@@ -53,7 +53,7 @@ After a successful build, open `linux-6.18/probe/qemu.log` and `linux-6.18/probe
 grep -E 'SPES PROBE|PASS |FAIL ' linux-6.18/probe/qemu.log
 ```
 
-Only `diagnostic-only` generates boot images. Follow the [diagnostic archive guide](diagnostic.md) to check their hashes. The other profiles export logs and configuration. [Read the test guide](testing.md) for expected messages and remaining hardware work.
+Only `diagnostic-only` exports boot images. The `android-check` job tests a temporary v3 pair and keeps its layout report. Follow the [diagnostic archive guide](diagnostic.md) to check their hashes. The other profiles export logs and configuration. [Read the test guide](testing.md) for expected messages and remaining hardware work.
 
 ## Test the touchscreen decoder only
 
