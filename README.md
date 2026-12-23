@@ -1,25 +1,34 @@
 # Linux 6.18 for Redmi Note 11 4G
 
-**English** · [ภาษาไทย](docs/README.th.md) · [Build guide](docs/building.md) · [Hardware and test details](docs/testing.md)
+**English** · [ภาษาไทย](docs/README.th.md) · [OrangeFox guide](docs/OrangeFox.md) · [Build guide](docs/building.md) · [Test details](docs/testing.md)
 
 [![Build and test on main](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/workflows/spes.yml/badge.svg?branch=main)](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/workflows/spes.yml)
 
-This project is porting Linux 6.18 to the Xiaomi Redmi Note 11 4G **`spes`** (Qualcomm SM6225, SM5602 device tree). You can build the kernel, boot it in QEMU and inspect the results without connecting a phone.
+An experimental ARM64 port of Linux 6.18 for the Xiaomi Redmi Note 11 4G (`spes`, Qualcomm SM6225).
 
-> [!CAUTION]
-> **Do not flash the diagnostic images.** The diagnostic kernel runs a small test in memory and requests a restart after 30 seconds. Installing it over Android or recovery can cause a boot loop and leave recovery inaccessible.
+## OrangeFox downloads · [v6.18.0-spes-alpha.2][release]
 
-## OrangeFox testing
+> [!WARNING]
+> **Test devices only.** This pre-release targets non-NFC `spes` with the SM5602 fuel gauge and board ID `0x40022`. It excludes `spesn` and other board IDs. Android and OrangeFox boot remain unverified on hardware. Switching to the modified slot could leave that slot unable to boot Android or recovery.
 
-The [OrangeFox guide](docs/OrangeFox.md) covers the SM5602 preflight, inactive boot installation and rollback ZIPs. Start with Check. It makes no partition changes. The installer keeps the running slot selected and requires closely matched v3 images. Android boot on a phone is unverified.
+**Start with [Check.zip][check] alone.** The [device requirements](docs/OrangeFox.md#eligibility) include an unlocked bootloader, at least 50% battery and 192 MiB free on the mounted `/data` partition. Verify each download against [SHA256SUMS][sums]. Run one ZIP at a time in OrangeFox with automatic recovery reinstallation off.
 
-## Developer kernel
+| Download | What it does |
+| --- | --- |
+| [Check.zip][check] | Checks the board and both slots, then rebuilds the target boot image in RAM. Writes no partitions. |
+| [Install-Inactive.zip][install] | Saves and verifies a backup, replaces the kernel in the inactive `boot` partition and reads it back. |
+| [Restore-Inactive.zip][restore] | Run from the original slot to verify the backup and restore the other slot’s `boot` partition. |
 
-Run `PROFILE=kernel bash build.sh` in a fresh checkout to produce the arm64 [kernel and source package](docs/kernel.md). It supports external boot arguments, SCSI disk access and GPT partitions. The kernel download omits the diagnostic ramdisk. **Do not flash these files.**
+- **`STOP`** — Stay on the original slot. Save the message and ROM version for troubleshooting.
+- **`CHECK PASSED`** — The boot image could be rebuilt in memory. Before testing the installer, back up both slots and personal data off the phone and verify you can return to the original slot from a computer.
 
-## Can I use it on my phone?
+The installer leaves the current slot selected and does not reboot. If you start on A, it writes only `boot_b` and saves the backup in `/data/spes-alpha2-boot_b/`. Keep `boot.img` and `state.bin` together. [See the A/B examples and restore instructions](docs/OrangeFox.md).
 
-There is no daily-use Android build yet. QEMU boots a virtual ARM64 machine with its own device tree. A passing run confirms the checks below. Booting on the phone, the display, touch input, storage, camera, audio and cellular service still need hardware testing. Support for other device variants is unconfirmed.
+## What passed in alpha.2?
+
+All [five kernel profiles][kernel-run] passed. The [OrangeFox test][zip-run] ran the three ARM64 updaters on a virtual disk in QEMU with simulated recovery properties. After restore, all six boot-related partitions matched their original contents byte for byte.
+
+No Android ROM has been validated on a phone. Display, touch, storage, charging and radios still need device tests. The rear camera and unverified speaker amplifiers remain disabled. See [hardware status](docs/phone.md).
 
 ## See the results without building
 
@@ -37,17 +46,20 @@ There is no daily-use Android build yet. QEMU boots a virtual ARM64 machine with
 
 Artifact names start with `spes-6.18-` followed by the profile. For example, download `spes-6.18-android-check` to inspect the Android kernel tests.
 
-See [camera, audio and cellular support](docs/phone.md) for the test signals, board assumptions and read-only modem status tool. The camera wiring is compiled separately and stays out of the boot images.
-
 ## Build locally
 
-Follow the [Debian 13 setup](docs/building.md) and run the default profile from a fresh checkout.
+> [!CAUTION]
+> **Do not flash raw kernel files or diagnostic images.** The diagnostic kernel requests a restart after 30 seconds and can cause a boot loop if installed on a phone.
+
+Follow the [Debian 13 setup](docs/building.md). To build the [ARM64 kernel and source package](docs/kernel.md) from a fresh checkout, run the following command.
 
 ```bash
-bash build.sh
+PROFILE=kernel bash build.sh
 ```
 
-Results go to `linux-6.18/probe/`. Use a fresh checkout for each profile. The [build guide](docs/building.md) also covers running the touchscreen tests without building Linux.
+The kernel, DTB, configuration, patched source and checksums are in `linux-6.18/probe/release/`. Use the same checkout to [package and test the OrangeFox ZIPs](docs/building.md#package-and-test-the-orangefox-zips).
+
+For the default `diagnostic-only` profile, run `bash build.sh` in a separate fresh checkout. Results go to `linux-6.18/probe/`. You can also [test the touchscreen decoder](docs/building.md#test-the-touchscreen-decoder-only) without building Linux.
 
 ## Find your way around
 
@@ -55,9 +67,18 @@ Results go to `linux-6.18/probe/`. Use a fresh checkout for each profile. The [b
 | --- | --- |
 | [`board/`](board/) | Pinned sources, SM6225 patches, camera support and the experimental FT3418 driver |
 | [`scripts/`](scripts/) | Board preparation, kernel configuration and boot image packaging |
+| [`recovery/`](recovery/) | OrangeFox updaters, ZIP packaging and install/restore tests |
 | [`initramfs/`](initramfs/) | The minimal boot program and the Android test program that run inside QEMU |
 | [`tests/`](tests/) | Profile checks, device-tree checks, a test disk generator and touchscreen tests |
 | [`tools/`](tools/) | Read-only QMI status queries over QRTR |
 | [`docs/`](docs/) | Build instructions, hardware limitations and help reading the logs |
 
 Found a build problem? [Open an issue](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/issues/new) with the commit, profile, first error and a link to the run. Remove personal identifiers from any device logs.
+
+[release]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/releases/tag/v6.18.0-spes-alpha.2
+[check]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/releases/download/v6.18.0-spes-alpha.2/spes-SM5602-6.18-alpha.2-OrangeFox-Check.zip
+[install]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/releases/download/v6.18.0-spes-alpha.2/spes-SM5602-6.18-alpha.2-OrangeFox-Install-Inactive.zip
+[restore]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/releases/download/v6.18.0-spes-alpha.2/spes-SM5602-6.18-alpha.2-OrangeFox-Restore-Inactive.zip
+[sums]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/releases/download/v6.18.0-spes-alpha.2/SHA256SUMS
+[kernel-run]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/runs/51312480116
+[zip-run]: https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/runs/51315052444/job/158523745091
