@@ -5,7 +5,7 @@ root=$PWD
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 export PROFILE=${PROFILE:-diagnostic-only}
 case "$PROFILE" in
- diagnostic-only|io-check|graphics-check|android-check) ;;
+ diagnostic-only|io-check|graphics-check|android-check|kernel) ;;
  *) echo "Unknown profile: $PROFILE" >&2; exit 1 ;;
 esac
 if [[ -e linux-6.18/probe ]]; then
@@ -18,6 +18,11 @@ echo '9106a4605da9e31ff17659d958782b815f9591ab308d03b0ee21aad6c7dced4b  linux.ta
 tar xf linux.tar.xz
 cd linux-6.18
 bash "$root/scripts/board.sh"
+if [[ $PROFILE == kernel ]]; then
+ # Archive the exact patched tree before Kbuild generates any objects.
+ tar -C "$root" --exclude=linux-6.18/test-fts -cf - linux-6.18 | gzip -1n > ../spes-linux-source.tar.gz
+ export KBUILD_BUILD_USER=spes KBUILD_BUILD_HOST=arm64 KBUILD_BUILD_VERSION=1
+fi
 bash "$root/scripts/configure.sh"
 make qcom/sm6225-xiaomi-spes-sm5602.dtb
 make -j"$(nproc)" Image.gz

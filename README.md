@@ -9,6 +9,10 @@ This project is porting Linux 6.18 to the Xiaomi Redmi Note 11 4G **`spes`** (Qu
 > [!CAUTION]
 > **Do not flash these images.** The diagnostic kernel runs a small test in memory and requests a restart after 30 seconds. Installing it over Android or recovery can cause a boot loop and leave recovery inaccessible.
 
+## Developer kernel
+
+Run `PROFILE=kernel bash build.sh` in a fresh checkout to produce the arm64 [kernel and source package](docs/kernel.md). It supports external boot arguments, SCSI disk access and GPT partitions. The kernel download omits the diagnostic ramdisk. **Do not flash these files.**
+
 ## Can I use it on my phone?
 
 There is no daily-use Android build yet. QEMU boots a virtual ARM64 machine with its own device tree. A passing run confirms the checks below. Booting on the phone, the display, touch input, storage, camera, audio and cellular service still need hardware testing. Support for other device variants is unconfirmed.
@@ -21,6 +25,7 @@ There is no daily-use Android build yet. QEMU boots a virtual ARM64 machine with
 
 | Profile | What the job checks | Artifact contents |
 | --- | --- | --- |
+| `kernel` | Checks the SM5602 DTB, then boots the built kernel with a read-only virtual SCSI disk in QEMU | Kernel, DTB, config, patched sources and checksums under `release/` |
 | `diagnostic-only` | Boots a small RAM-based test and checks v2 and v3 image contents | [Diagnostic images and checksums](docs/diagnostic.md), logs and config |
 | `io-check` | Checks UFS and USB driver symbols and device-tree links, then boots without a disk | Logs and config |
 | `graphics-check` | Checks the Adreno 610, display controller and panel definitions, then boots in QEMU | Logs and config |
