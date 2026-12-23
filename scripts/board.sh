@@ -38,3 +38,10 @@ fi
 if [[ $PROFILE == io-check || $PROFILE == android-check || $PROFILE == kernel ]]; then
  patch -p1 --batch --forward < "$root/board/patches/ufs.patch"
 fi
+if [[ $PROFILE == kernel ]]; then
+ # Keep the bootloader's original DTB/DTBO combination on disk. Only this
+ # build links the board description and the early handoff for downstream DTs.
+ cp "$root/board/boot/"{spes-board.dts,spes-fdt.h,spes-setup.h} arch/arm64/kernel/
+ printf '\nobj-y += spes-board.dtb.o\n' >> arch/arm64/kernel/Makefile
+ patch -p1 --batch --forward < "$root/board/patches/boot-handoff.patch"
+fi

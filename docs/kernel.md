@@ -1,15 +1,15 @@
-# Linux 6.18.0-spes-alpha.1 for Redmi Note 11 4G
+# Linux 6.18.0-spes-alpha.2 for Redmi Note 11 4G
 
-**Developer pre-release for Xiaomi `spes` (SM6225, SM5602 board). Do not flash these files.** Boot and recovery on a physical phone are unverified. This release contains no Android boot image or installer.
+**Developer pre-release for Xiaomi `spes` (SM6225, SM5602 board). Do not flash these files.** Boot and recovery on a physical phone are unverified. The raw build files below are for development. The separate OrangeFox packages have their own device checks.
 
-**สำหรับนักพัฒนา ห้ามแฟลชลงเครื่อง** ยังไม่ได้ยืนยันการบูตหรือการกู้คืนบนโทรศัพท์จริง ไฟล์ชุดนี้ไม่มีรอม Android หรืออิมเมจสำหรับแฟลช
+**สำหรับนักพัฒนา ห้ามแฟลชลงเครื่อง** ยังไม่ได้ยืนยันการบูตหรือการกู้คืนบนโทรศัพท์จริง ห้ามนำไฟล์ดิบในชุดนี้ไปเขียนทับพาร์ทิชันบูต
 
 ## Files
 
 - `Image.gz` contains the compressed arm64 Linux kernel. It accepts bootloader arguments and an external ramdisk. The 30-second diagnostic program is absent.
-- `sm6225-xiaomi-spes-sm5602.dtb` describes the target board. Keep it separate from the kernel.
+- `sm6225-xiaomi-spes-sm5602.dtb` describes the target board. The same board tree is linked into the kernel for compatible SM5602 firmware. The kernel imports the bootloader RAM map, reserved regions, kernel arguments and initrd locations without modifying vendor_boot or dtbo.
 - `kernel.config` is the configuration extracted from the built image.
-- `spes-linux-source.tar.gz` contains the complete patched Linux tree, including COPYING and LICENSES. The Git tag contains the build scripts, patches and tests.
+- `spes-linux-source.tar.gz` contains the complete patched Linux tree, including COPYING and LICENSES. The repository contains the build scripts, patches and tests.
 - `build.txt` records the source revision, compiler, virtual disk check and hardware limitations.
 
 Download all six files and `SHA256SUMS` to one directory and run `sha256sum -c SHA256SUMS` there.

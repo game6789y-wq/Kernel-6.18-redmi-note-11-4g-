@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(realpath "$(dirname "$0")/..")
 version=$(make -s kernelrelease)
-test "$version" = 6.18.0-spes-alpha.1
+test "$version" = 6.18.0-spes-alpha.2
 grep -qx 'CONFIG_INITRAMFS_SOURCE=""' .config
 grep -qx 'CONFIG_CMDLINE=""' .config
 if grep -E '^CONFIG_(CMDLINE_FORCE|MAC80211_HWSIM|BT_HCIVHCI|SND_ALOOP|VIDEO_VIVID|DUMMY|SECURITY_SELINUX_DEVELOP)=[ym]' .config; then
@@ -13,6 +13,10 @@ fi
 dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 test "$(fdtget "$dtb" / model)" = 'Xiaomi Redmi Note 11 (SM5602)'
+fdtlib=scripts/dtc/libfdt
+gcc -Wall -Werror -I"$fdtlib" -I"$root/board/boot" "$root/tests/test-handoff.c" \
+ "$fdtlib"/{fdt,fdt_ro,fdt_rw,fdt_sw,fdt_wip,fdt_addresses,fdt_empty_tree,fdt_strerror}.c -o test-handoff
+./test-handoff "$dtb"
 mkdir probe
 source "$root/tests/io-nodes.sh"
 source "$root/tests/graphics-nodes.sh"
@@ -27,12 +31,17 @@ gzip -dc probe/Image.gz > "$work/Image"
 cmp "$work/Image" arch/arm64/boot/Image
 scripts/extract-ikconfig "$work/Image" > probe/kernel.config
 cmp probe/kernel.config .config
-python3 - "$work/Image" <<'PY'
+python3 - "$work/Image" "$dtb" <<'PY'
 import sys
 with open(sys.argv[1], "rb") as f:
     f.seek(56)
     if f.read(4) != b"ARM\x64":
         raise SystemExit("Bad arm64 Image magic")
+    f.seek(0)
+    with open(sys.argv[2], "rb") as dt:
+        if dt.read() not in f.read():
+            raise SystemExit("Missing SM5602 DTB in arm64 Image")
+print("PASS release kernel contains the tested SM5602 DTB")
 PY
 
 # Exercise the actual compressed release payload with an external RAM disk
@@ -60,6 +69,10 @@ grep -F 'PASS read-only ext4 on GPT /dev/sda1 via virtio-scsi' probe/qemu.log
 if grep -E 'Kernel panic|Oops:|FAIL ' probe/qemu.log; then exit 1; fi
 
 # No ramdisk, boot image, vendor firmware or unchecked driver variants.
+fdtlib=scripts/dtc/libfdt
+gcc -Wall -Werror -I"$fdtlib" -I"$root/board/boot" "$root/tests/test-handoff.c" \
+ "$fdtlib"/{fdt,fdt_ro,fdt_rw,fdt_sw,fdt_wip,fdt_addresses,fdt_empty_tree,fdt_strerror}.c -o test-handoff
+./test-handoff "$dtb"
 mkdir probe/release
 cp probe/{Image.gz,kernel.config,sm6225-xiaomi-spes-sm5602.dtb} probe/release/
 cp "$root/docs/kernel.md" probe/release/README.md
