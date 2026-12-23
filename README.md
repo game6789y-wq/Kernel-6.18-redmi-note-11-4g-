@@ -7,7 +7,11 @@
 This project is porting Linux 6.18 to the Xiaomi Redmi Note 11 4G **`spes`** (Qualcomm SM6225, SM5602 device tree). You can build the kernel, boot it in QEMU and inspect the results without connecting a phone.
 
 > [!CAUTION]
-> **Do not flash these images.** The diagnostic kernel runs a small test in memory and requests a restart after 30 seconds. Installing it over Android or recovery can cause a boot loop and leave recovery inaccessible.
+> **Do not flash the diagnostic images.** The diagnostic kernel runs a small test in memory and requests a restart after 30 seconds. Installing it over Android or recovery can cause a boot loop and leave recovery inaccessible.
+
+## OrangeFox testing
+
+The [OrangeFox guide](docs/OrangeFox.md) covers the SM5602 preflight, inactive boot installation and rollback ZIPs. Start with Check. It makes no partition changes. The installer keeps the running slot selected and requires closely matched v3 images. Android boot on a phone is unverified.
 
 ## Developer kernel
 

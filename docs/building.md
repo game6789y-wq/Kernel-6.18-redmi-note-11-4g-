@@ -76,3 +76,13 @@ Both `PASS FT3418 frame decoder` and `PASS FT3418 sample recovery` should appear
 | Existing output or an already applied patch | Save any logs you want to keep and start in a new checkout. |
 | A profile fails after compilation | Find the first failing command in **Build and verify**. If QEMU ran, inspect `linux-6.18/probe/qemu.log` locally. |
 | The kernel reports corruption on block 16384 in `android-check` | The test changes that block on purpose. Confirm that the log also reports `PASS dm-verity rejected modified block with EIO`. |
+
+## Package and test the OrangeFox ZIPs
+
+In the Debian 13 build environment, enable arm64 packages with `dpkg --add-architecture arm64`, run `apt-get update` and add `libssl-dev:arm64` alongside the native `libssl-dev`. Build the kernel first. From the same checkout, run the following command with a new output directory.
+
+```bash
+bash recovery/build.sh linux-6.18/probe/release orangefox-output
+```
+
+The script uses the exact kernel, board file, libfdt and source archive from that build. It runs host tests on file-backed A/B fixtures and boots the same kernel in QEMU. A minimal recovery test program supplies a sample firmware DTB and property replies. It executes all three packaged arm64 binaries with real block-device calls on a disposable GPT disk. No phone is required. See the [OrangeFox guide](OrangeFox.md) for the release limits.
