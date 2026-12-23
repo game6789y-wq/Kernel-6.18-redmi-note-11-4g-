@@ -1,4 +1,4 @@
-name: Build and test spes 6.18 diagnostic images
+name: Build and test spes 6.18
 on: [push, workflow_dispatch]
 permissions:
   contents: read
@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [diagnostic-only, io-check, graphics-check, android-check]
+        profile: [diagnostic-only, io-check, graphics-check, android-check, kernel]
     env:
       PROFILE: ${{ matrix.profile }}
     runs-on: ubuntu-24.04
@@ -20,6 +20,8 @@ jobs:
           apt-get install -y --no-install-recommends build-essential patch gcc-aarch64-linux-gnu flex bison bc libelf-dev libssl-dev device-tree-compiler mkbootimg cpio python3 curl ca-certificates xz-utils qemu-system-arm git
           if [ "$PROFILE" = android-check ]; then
             apt-get install -y --no-install-recommends libc6-dev-arm64-cross e2fsprogs f2fs-tools
+          elif [ "$PROFILE" = kernel ]; then
+            apt-get install -y --no-install-recommends libc6-dev-arm64-cross e2fsprogs fdisk
           fi
       - name: Fetch the precise SHA-256 commit
         run: |
@@ -30,8 +32,41 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Build and verify
         run: bash build.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: spes-6.18-${{ matrix.profile }}
           path: linux-6.18/probe/
           if-no-files-found: error
+
+  publish:
+    name: Publish the verified kernel pre-release
+    needs: probe
+    if: github.repository == 'game6789y-wq/Kernel-6.18-redmi-note-11-4g-' && github.event_name == 'push' && github.ref == 'refs/heads/release/v6.18.0-spes-alpha.1'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: spes-6.18-kernel
+          path: kernel
+      - name: Verify payload and source revision
+        working-directory: kernel/release
+        run: |
+          set -euo pipefail
+          grep -Fx "Source commit $GITHUB_SHA" build.txt
+          grep -Fx "Kernel 6.18.0-spes-alpha.1" build.txt
+          sha256sum Image.gz sm6225-xiaomi-spes-sm5602.dtb kernel.config spes-linux-source.tar.gz README.md build.txt | cmp - SHA256SUMS
+      - name: Create a pre-release with the tested kernel and corresponding source
+        working-directory: kernel/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v6.18.0-spes-alpha.1
+          gh release create "$tag" --target "$GITHUB_SHA" --prerelease \
+            --title "Linux 6.18.0-spes-alpha.1 · Redmi Note 11 4G (spes)" \
+            --notes-file README.md \
+            Image.gz sm6225-xiaomi-spes-sm5602.dtb kernel.config spes-linux-source.tar.gz README.md build.txt SHA256SUMS

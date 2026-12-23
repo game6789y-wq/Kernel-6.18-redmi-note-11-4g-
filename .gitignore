@@ -1,6 +1,7 @@
 # Local kernel sources, builds and probe output
 /linux.tar.xz
 /linux-6.18/
+/spes-linux-source.tar.gz
 
 # Standalone host tests
 /test-fts

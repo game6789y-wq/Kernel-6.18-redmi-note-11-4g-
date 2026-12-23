@@ -9,11 +9,11 @@ sha256sum -c "$root/board/$1.sha256"
 }
 fetch_sources board
 patch -p1 --batch --forward < "$root/board/patches/sm6225.patch"
-if [[ $PROFILE == graphics-check || $PROFILE == android-check ]]; then
+if [[ $PROFILE == graphics-check || $PROFILE == android-check || $PROFILE == kernel ]]; then
  fetch_sources graphics
  patch -p1 --batch --forward < "$root/board/patches/graphics.patch"
 fi
-if [[ $PROFILE == android-check ]]; then
+if [[ $PROFILE == android-check || $PROFILE == kernel ]]; then
  patch -p1 --batch --forward < "$root/board/patches/wireless.patch"
  patch -p1 --batch --forward < "$root/board/patches/audio.patch"
  patch -p1 --batch --forward < "$root/board/patches/phone.patch"
@@ -35,6 +35,6 @@ KCONFIG
  gcc -Wall -Werror -I"$root/board/touchscreen" "$root/tests/test-fts.c" -o test-fts
  ./test-fts
 fi
-if [[ $PROFILE == io-check || $PROFILE == android-check ]]; then
+if [[ $PROFILE == io-check || $PROFILE == android-check || $PROFILE == kernel ]]; then
  patch -p1 --batch --forward < "$root/board/patches/ufs.patch"
 fi
