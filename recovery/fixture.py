@@ -6,7 +6,7 @@ VARIANTS = (0x20022, 0x40022, 0x30022)
 
 
 def fdt(variant=0x40022, mainline=False, *, root_id=None, dual=False,
-        nfc=None, conflict=False, soc=518, touch=True):
+        nfc=None, conflict=False, soc=518, touch=True, wrong_bus=False):
     strings = bytearray()
     tree = bytearray()
     maxim = variant == 0x20022
@@ -58,9 +58,12 @@ def fdt(variant=0x40022, mainline=False, *, root_id=None, dual=False,
         chip('bq2589x@6a', 'ti,bq2589x-1', 0x6a)
         chip('rt1711h@4e', 'richtek,rt1711h', 0x4e)
     pump = 0x65 if maxim else 0x66
-    chip(f'sc8551-charger@{pump:x}', 'sc,sc8551-standalone', pump)
+    if not wrong_bus:
+        chip(f'sc8551-charger@{pump:x}', 'sc,sc8551-standalone', pump)
     end()
     begin('i2c@4a88000')
+    if wrong_bus:
+        chip(f'sc8551-charger@{pump:x}', 'sc,sc8551-standalone', pump)
     if touch:
         chip('touchscreen', 'focaltech,fts', 0x38)
     end()

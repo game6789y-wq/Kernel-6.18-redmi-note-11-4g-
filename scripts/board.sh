@@ -1,11 +1,19 @@
 set -euo pipefail
-base=https://raw.githubusercontent.com/GuidixX/kernel_xiaomi_sm6225-mainline/b19df8dc65fe015a18b626b634d0750d66b41c33
+board_repo=GuidixX/kernel_xiaomi_sm6225-mainline
+board_ref=b19df8dc65fe015a18b626b634d0750d66b41c33
+base=https://raw.githubusercontent.com/$board_repo/$board_ref
 root=$(realpath "$(dirname "$0")/..")
 fetch_sources() {
-while read -r digest file; do
- curl -fsSL --retry 3 "$base/$file" -o "$file"
-done < "$root/board/$1.sha256"
-sha256sum -c "$root/board/$1.sha256"
+ local digest file
+ while read -r digest file; do
+  # A temporary CDN failure must never change the source revision or checksum.
+  if ! curl -fsSL --retry 3 "$base/$file" -o "$file"; then
+   echo "Retrying pinned $file through GitHub Contents" >&2
+   curl -fsSL --retry 4 -H 'Accept: application/vnd.github.raw+json' \
+    "https://api.github.com/repos/$board_repo/contents/$file?ref=$board_ref" -o "$file"
+  fi
+ done < "$root/board/$1.sha256"
+ sha256sum -c "$root/board/$1.sha256"
 }
 fetch_sources board
 patch -p1 --batch --forward < "$root/board/patches/sm6225.patch"

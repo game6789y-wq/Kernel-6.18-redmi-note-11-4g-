@@ -30,6 +30,7 @@ with tempfile.TemporaryDirectory() as temp:
         check(fdt(variant), variant, variant)
         for other in VARIANTS:
             check(fdt(variant, root_id=0, dual=True), variant, other)
+        check(fdt(variant, root_id=0, wrong_bus=True), 0, variant)
     for invalid in (fdt(root_id=0x50022), fdt(root_id=0x30022), fdt(0x20022, root_id=0x40022),
                     fdt(soc=586), fdt(conflict=True), fdt(touch=False), fdt(nfc=True),
                     fdt(0x30022, root_id=0, nfc=False), fdt(0x20022, nfc=True)):

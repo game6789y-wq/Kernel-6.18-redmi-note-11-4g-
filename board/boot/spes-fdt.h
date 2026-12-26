@@ -62,6 +62,14 @@ static int SPES_INIT spes_chip(const void *dt, const char *name, unsigned int ad
 	return n;
 }
 
+static int SPES_INIT spes_on_bus(const void *dt, int bus, const char *name,
+				unsigned int addr)
+{
+	int n = spes_chip(dt, name, addr);
+
+	return n >= 0 && fdt_parent_offset(dt, n) == bus;
+}
+
 static int SPES_INIT spes_native(const void *dt)
 {
 	return !fdt_node_check_compatible(dt, 0, "xiaomi,spes") ||
@@ -97,17 +105,15 @@ static int SPES_INIT spes_khaje(const void *dt, int variant)
 		return 0;
 	}
 	if (max) {
-		return fdt_subnode_offset(dt, bus, "max77729@66") ==
-		       spes_chip(dt, "maxim,max77729", 0x66) &&
-		       spes_chip(dt, "sc,sc8551-standalone", 0x65) >= 0 &&
+		return spes_on_bus(dt, bus, "maxim,max77729", 0x66) &&
+		       spes_on_bus(dt, bus, "sc,sc8551-standalone", 0x65) &&
 		       spes_chip(dt, "ti,bq2589x-1", 0x6a) == -1 &&
 		       spes_chip(dt, "richtek,rt1711h", 0x4e) == -1;
 	}
-	return fdt_subnode_offset(dt, bus, "sm5602@71") ==
-	       spes_chip(dt, "sm,sm5602", 0x71) &&
-	       spes_chip(dt, "sc,sc8551-standalone", 0x66) >= 0 &&
-	       spes_chip(dt, "ti,bq2589x-1", 0x6a) >= 0 &&
-	       spes_chip(dt, "richtek,rt1711h", 0x4e) >= 0;
+	return spes_on_bus(dt, bus, "sm,sm5602", 0x71) &&
+	       spes_on_bus(dt, bus, "sc,sc8551-standalone", 0x66) &&
+	       spes_on_bus(dt, bus, "ti,bq2589x-1", 0x6a) &&
+	       spes_on_bus(dt, bus, "richtek,rt1711h", 0x4e);
 }
 
 static int SPES_INIT spes_board(const void *src)
@@ -121,9 +127,11 @@ static int SPES_INIT spes_board(const void *src)
 	if (fdt_node_check_compatible(src, 0, native ? "qcom,sm6225" : "qcom,khaje"))
 		return SPES_UNKNOWN;
 	id = fdt_getprop(src, 0, "qcom,msm-id", &len);
-	if (!id || (len != 8 && (native || len != 16 ||
-	    fdt32_to_cpu(id[2]) != 0x24a || fdt32_to_cpu(id[3]) != 0x10000)) ||
+	if (!id || (len != 8 && len != 16) ||
 	    fdt32_to_cpu(id[0]) != 518 || fdt32_to_cpu(id[1]) != 0x10000)
+		return SPES_UNKNOWN;
+	if (len == 16 && (native || fdt32_to_cpu(id[2]) != 0x24a ||
+			  fdt32_to_cpu(id[3]) != 0x10000))
 		return SPES_UNKNOWN;
 	sm = spes_chip(src, "sm,sm5602", 0x71);
 	max = spes_chip(src, "maxim,max77729", 0x66);
