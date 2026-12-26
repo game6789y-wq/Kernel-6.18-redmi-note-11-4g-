@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(realpath "$(dirname "$0")/..")
 version=$(make -s kernelrelease)
-test "$version" = 6.18.0-spes-alpha.3
+test "$version" = 6.18.0-spes-alpha.4
 grep -qx 'CONFIG_INITRAMFS_SOURCE=""' .config
 grep -qx 'CONFIG_CMDLINE=""' .config
 if grep -E '^CONFIG_(CMDLINE_FORCE|MAC80211_HWSIM|BT_HCIVHCI|SND_ALOOP|VIDEO_VIVID|DUMMY|SECURITY_SELINUX_DEVELOP)=[ym]' .config; then

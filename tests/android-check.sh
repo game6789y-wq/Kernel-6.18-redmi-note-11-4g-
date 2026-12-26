@@ -42,15 +42,27 @@ printf 'dir /binderfs 0755 0 0\ndir /selinux 0755 0 0\n' >> android.list
 printf 'dir /system 0755 0 0\ndir /data 0755 0 0\n' >> android.list
 fixtures=$(mktemp -d)
 trap 'rm -rf "$fixtures"' EXIT
+# Use a fresh disposable image and fixture key for each target. QEMU has
+# no hardware key manager, so this never claims to validate a wrapped key.
+exercise_android() (
+set -euo pipefail
+local target=$1 unit=512
+local -a extra=()
+if [[ $target == default-key ]]; then
+ unit=4096
+ extra=(-DTEST_DEFAULT_KEY)
+fi
+fixtures="$fixtures/$target"
+mkdir "$fixtures"
 # Only the temporary test programs receive the per-run dm-crypt key.
 python3 -c 'import secrets; print("#define FIXTURE_KEY \"" + secrets.token_hex(64) + "\"")' > "$fixtures/crypt-fixture.h"
-gcc -O2 -Wall -Werror -I"$fixtures" "$root/tests/crypt-fixture.c" -lcrypto -o "$fixtures/crypt"
+gcc -O2 -Wall -Werror -DFIXTURE_SECTOR="$unit" -I"$fixtures" "$root/tests/crypt-fixture.c" -lcrypto -o "$fixtures/crypt"
 truncate -s 256M "$fixtures/data.img"
 mkfs.f2fs -f -O encrypt "$fixtures/data.img"
 "$fixtures/crypt" encrypt < "$fixtures/data.img" > "$fixtures/userdata.img"
 
 build_guest() {
- "${CROSS_COMPILE}gcc" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
+ "${CROSS_COMPILE}gcc" "${extra[@]}" -I"$fixtures" -Os -Wall -Werror -ffreestanding -nostdlib -static -fno-stack-protector \
   -Wl,--build-id=none -o "$2" "$root/initramfs/android/$1"
 }
 mkdir -p "$fixtures/root/bin"
@@ -76,7 +88,7 @@ gzip -dc "$check/v3/kernel" > "$fixtures/Image"
 cmp "$fixtures/Image" arch/arm64/boot/Image
 # v3 loads the vendor ramdisk first and appends the generic ramdisk.
 cat "$check/vendor/vendor_ramdisk" "$check/v3/ramdisk" > "$fixtures/combined.gz"
-timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
+timeout 100 qemu-system-aarch64 -M virt -cpu cortex-a53 -m 768 -nodefaults -nographic \
  -drive if=none,id=sys,file="$fixtures/super.img",format=raw,readonly=on \
  -device virtio-blk-device,drive=sys \
  -drive if=none,id=userdata,file="$fixtures/userdata.img",format=raw \
@@ -92,7 +104,7 @@ grep -F 'PASS RMNET mux 7 UDP transmit to dummy0' probe/qemu.log
 grep -F 'PASS media and cellular test process' probe/qemu.log
 grep -F 'PASS first stage mounted verified system' probe/qemu.log
 grep -F 'PASS verified /system/bin/init running as PID 1' probe/qemu.log
-grep -F 'PASS dm-crypt AES-256-XTS F2FS remount and readback' probe/qemu.log
+grep -F "PASS dm-$target AES-256-XTS F2FS remount and readback" probe/qemu.log
 grep -F "PASS mac80211_hwsim wlan0 and wlan1" probe/qemu.log
 grep -F "PASS Qualcomm IPC Router socket" probe/qemu.log
 grep -F "PASS Bluetooth VHCI device enumeration" probe/qemu.log
@@ -116,9 +128,13 @@ block_marker=SPES-DM-CRYPT-6.18-ROUNDTRIP
 file_marker=SPES-FSCRYPT-V2-ROUNDTRIP-6.18
 expect_absent "$block_marker" "$fixtures/userdata.img"
 expect_absent "$file_marker" "$fixtures/userdata.img"
-echo 'PASS no plaintext markers on the raw dm-crypt disk' | tee probe/storage.txt
+echo "PASS no plaintext markers on the raw dm-$target disk" | tee -a probe/storage.txt
 "$fixtures/crypt" decrypt < "$fixtures/userdata.img" > "$fixtures/data.img"
 LC_ALL=C grep -aFq "$block_marker" "$fixtures/data.img"
 expect_absent "$file_marker" "$fixtures/data.img"
 echo 'PASS only the control file is visible after block decryption' | tee -a probe/storage.txt
+cp probe/qemu.log "probe/$target.log"
+)
+exercise_android crypt
+exercise_android default-key
 cp .config probe/kernel.config

@@ -8,7 +8,7 @@ dest=$(realpath -m "$2")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 (cd "$kernel" && sha256sum -c --strict SHA256SUMS)
-grep -Fx 'Kernel 6.18.0-spes-alpha.3' "$kernel/build.txt"
+grep -Fx 'Kernel 6.18.0-spes-alpha.4' "$kernel/build.txt"
 mkdir "$dest"
 boards=(sm6225-xiaomi-{spes-max77729,spes-sm5602,spesn}.dtb)
 cp "$kernel"/{Image.gz,kernel.config,build.txt,README.md,spes-linux-source.tar.gz} "$dest/"

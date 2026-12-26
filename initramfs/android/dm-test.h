@@ -7,7 +7,7 @@
 // Each ioctl overwrites its request. Keep the table and commands separate.
 struct dm_entry {
     struct dm_target_spec spec;
-    char args[192];
+    char args[320];
 };
 
 struct dm_mapping {

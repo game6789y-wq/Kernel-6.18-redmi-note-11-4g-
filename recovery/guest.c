@@ -86,10 +86,10 @@ int main(int argc, char **argv)
 		run("/CHECK", "/CHECK.zip");
 		if (i < 2) TRY(!unlink("/sys/firmware/fdt"));
 	}
-	TRY(access("/data/spes-alpha3-boot_b", F_OK) < 0 && errno == ENOENT);
+	TRY(access("/data/spes-alpha4-boot_b", F_OK) < 0 && errno == ENOENT);
 	run("/INSTALL", "/INSTALL.zip");
 	struct stat saved;
-	TRY(!stat("/data/spes-alpha3-boot_b/boot.img", &saved) && saved.st_size == 134217728);
+	TRY(!stat("/data/spes-alpha4-boot_b/boot.img", &saved) && saved.st_size == 134217728);
 	int zip = open("/INSTALL.zip", O_RDONLY);
 	int dst = open("/dev/sda2", O_RDONLY);
 	unsigned char hdr[4096], payload[65536], block[65536];

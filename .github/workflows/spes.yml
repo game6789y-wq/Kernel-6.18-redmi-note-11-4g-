@@ -55,7 +55,7 @@ jobs:
         if: matrix.profile == 'kernel'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: spes-spesn-alpha3-orangefox-tests
+          name: spes-spesn-alpha4-orangefox-tests
           path: |
             packages/*.zip
             packages/OrangeFox.md

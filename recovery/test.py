@@ -42,7 +42,7 @@ def prepare(current, variant=0x40022):
     other = 'b' if slot == 'a' else 'a'
     dest = Path('blocks/boot_' + other)
     active = Path('blocks/boot_' + slot)
-    back = Path('data/spes-alpha3-boot_' + other)
+    back = Path('data/spes-alpha4-boot_' + other)
     for name in ('blocks', 'data', 'info'):
         Path(name).mkdir()
     state = {'getprop-ro.product.device': 'spes', 'getprop-ro.boot.slot_suffix': '_' + slot,
