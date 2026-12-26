@@ -15,6 +15,17 @@ fetch_sources() {
  done < "$root/board/$1.sha256"
  sha256sum -c "$root/board/$1.sha256"
 }
+# Android 17 common kernel. Keep the three device mapper targets, fscrypt,
+# F2FS, and bio handling from one revision. Check both sides of the import.
+if [[ $PROFILE == kernel || $PROFILE == android-check ]]; then
+ sha256sum -c "$root/board/linux-storage.sha256"
+ (
+  board_repo=aosp-mirror/kernel_common
+  board_ref=1afe39edbe66c201d26f23f2e3396583238f6842
+  base=https://raw.githubusercontent.com/$board_repo/$board_ref
+  fetch_sources android-storage
+ )
+fi
 fetch_sources board
 patch -p1 --batch --forward < "$root/board/patches/sm6225.patch"
 if [[ $PROFILE == graphics-check || $PROFILE == android-check || $PROFILE == kernel ]]; then

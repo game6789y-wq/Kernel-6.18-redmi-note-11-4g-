@@ -28,7 +28,7 @@ Read the [camera, audio and cellular guide](phone.md) for the V4L2, ALSA, QRTR a
 
 The target device tree must declare `xiaomi,spes` and `qcom,sm6225`. The board uses the SM6225 global clock controller (GCC), TLMM pin control, RPM clocks over GLINK, PM6125 regulators and the APCS mailbox. [Kernel configuration checks](../scripts/configure.sh) ensure the required drivers survive `olddefconfig`. The diagnostic command line keeps unused regulators enabled while some consumers are missing.
 
-### Board selection in alpha.3
+### Board selection in alpha.4
 
 Only the `kernel` profile builds the [three board DTBs](kernel.md) and embeds them in one Image. The other four profiles keep the SM5602 reference tree. The shared [selector](../board/boot/spes-fdt.h) checks the SoC list, board ID, I2C bus and chip addresses, touch controller, UFS and NFC wiring. A zero root board ID can occur when a bootloader merges an overlay. In that case the complete hardware layout must still match. Neither the device name nor the overlay index is sufficient.
 

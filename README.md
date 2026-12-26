@@ -6,7 +6,7 @@
 
 An experimental ARM64 port of Linux 6.18 for the Xiaomi Redmi Note 11 4G (`spes`, Qualcomm SM6225).
 
-## Development build · alpha.3
+## Development build · alpha.4
 
 One kernel carries [three board trees](docs/kernel.md). The kernel and OrangeFox match the power chips and NFC wiring before selecting a tree. Ambiguous layouts are rejected.
 

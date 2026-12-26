@@ -7,7 +7,13 @@
 #define DATA_MOUNT() call(__NR_mount, (long)"/dev/dm-2", (long)"/data", (long)"f2fs", 6, (long)"inlinecrypt")
 #define FILE_PATH "/data/private/spes-test"
 #define BLOCK_FILE "/data/block-proof"
+#ifdef TEST_DEFAULT_KEY
+#define TARGET "default-key"
+#define CRYPT_PARAMS "aes-xts-plain64 " FIXTURE_KEY " 0 /dev/spes-data 0 2 sector_size:4096 iv_large_sectors"
+#else
+#define TARGET "crypt"
 #define CRYPT_PARAMS "aes-xts-plain64 " FIXTURE_KEY " 0 /dev/spes-data 0"
+#endif
 
 _Static_assert(sizeof(CRYPT_PARAMS) <= sizeof(((struct dm_entry *)0)->args), "DM arguments too long");
 
@@ -26,7 +32,7 @@ static int storage_test(void)
     static struct dm_mapping crypt = {
         DM_REQUESTS("spes-data"),
         .table.entries = {
-            { .spec = { .length = (256UL << 20) / 512, .target_type = "crypt" },
+            { .spec = { .length = (256UL << 20) / 512, .target_type = TARGET },
               .args = CRYPT_PARAMS }
         }
     };
@@ -45,7 +51,7 @@ static int storage_test(void)
     long fd, ctl = OPEN("/dev/mapper/control", O_RDWR);
     CHECK(ctl >= 0, "open DM for userdata");
     CHECK(activate_dm(ctl, &crypt, 1, DM_SECURE_DATA_FLAG), "map encrypted userdata");
-    CHECK(DATA_MOUNT() == 0, "mount F2FS over dm-crypt");
+    CHECK(DATA_MOUNT() == 0, "mount F2FS over dm-" TARGET);
     // A control file outside the fscrypt directory isolates the two layers.
     CHECK(write_proof(BLOCK_FILE, block_marker, sizeof(block_marker)-1), "block proof write");
     CHECK(call(__NR_mkdirat, -100, (long)"/data/private", 0700, 0, 0) == 0,
@@ -66,7 +72,7 @@ static int storage_test(void)
     CHECK(UNMOUNT("/data") == 0, "unmount F2FS");
     CHECK(DATA_MOUNT() == 0, "remount F2FS");
     CHECK(check_file(BLOCK_FILE, block_marker, sizeof(block_marker)-1), "block proof read");
-    SAY("PASS dm-crypt AES-256-XTS F2FS remount and readback\n");
+    SAY("PASS dm-" TARGET " AES-256-XTS F2FS remount and readback\n");
     fd = OPEN(FILE_PATH, O_RDONLY);
     CHECK(fd == -ENOKEY || fd == -ENOENT, "plaintext lookup without key");
     SAY("PASS F2FS plaintext lookup blocked without key\n");

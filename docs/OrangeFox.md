@@ -1,6 +1,6 @@
-# Linux 6.18.0-spes-alpha.3 for OrangeFox
+# Linux 6.18.0-spes-alpha.4 for OrangeFox
 
-**รุ่นพัฒนา alpha.3 สำหรับทดสอบการเลือกบอร์ด Redmi Note 11 4G** เครื่องมือตรวจบอร์ดแยก `spes` ที่ใช้ MAX77729 หรือ SM5602 และ `spesn` ที่มี NFC ออกจากกันได้ในชุดทดสอบ รุ่น alpha.2 ที่เผยแพร่ก่อนหน้านี้รองรับเฉพาะบอร์ด `0x40022`
+**รุ่นพัฒนา alpha.4 สำหรับทดสอบการเลือกบอร์ด Redmi Note 11 4G** เครื่องมือตรวจบอร์ดแยก `spes` ที่ใช้ MAX77729 หรือ SM5602 และ `spesn` ที่มี NFC ออกจากกันได้ในชุดทดสอบ รุ่น alpha.2 ที่เผยแพร่ก่อนหน้านี้รองรับเฉพาะบอร์ด `0x40022`
 
 **ยังไม่แนะนำให้ติดตั้งบนโทรศัพท์** ใช้เฉพาะ Check เพื่ออ่านรหัสบอร์ด หากรอมมี AVB footer ที่ท้าย boot ตัวติดตั้งจะหยุดก่อนเขียน ห้ามลบข้อมูล AVB หรือบังคับข้ามตัวตรวจ ยังไม่มีผลบูต Android หรือ OrangeFox บนโทรศัพท์จริง การสลับไปสล็อตที่แก้ไขอาจทำให้บูตไม่ขึ้นหรือเข้า Recovery ในสล็อตนั้นไม่ได้
 
@@ -14,12 +14,12 @@
 
 The kernel and updater use the same matching code. `Board matched` reports the hardware profile even if a subsequent installation check stops. An explicit board ID must agree with the observed hardware. On merged Khaje trees with a zero board ID, the selector checks the power chips, NFC controller, UART routing, UFS and touchscreen nodes. The selection never depends on a fixed DTBO index. An unknown or contradictory layout stops the updater.
 
-Use only the matching alpha.3 tooling. The archived alpha.2 release and its rollback ZIP apply only to alpha.2. Never remove a backup to get past a check. Keep the original slot selected if there is an existing installation.
+Use only the matching alpha.4 tooling. Use the original installer version for any existing backup, including alpha.2 and alpha.3. Never remove a backup to get past a check. Keep the original slot selected if there is an existing installation.
 
 ## เริ่มจากไฟล์ Check
 
 1. สำรองข้อมูลสำคัญและเก็บอิมเมจเดิมของทั้งสองสล็อตไว้นอกโทรศัพท์ ถ้ายังไม่มีวิธีกลับสู่สล็อตเดิมผ่านคอมพิวเตอร์ ให้ใช้เฉพาะไฟล์ Check
-2. ตรวจค่า SHA-256 ของไฟล์กับ `SHA256SUMS` แล้วเปิด OrangeFox เลือก ZIP ที่ลงท้ายด้วย `Check.zip` แยกไฟล์เดียว ตัวตรวจจะอ่านข้อมูลเครื่องและจำลองการเปลี่ยนเคอร์เนลใน RAM โดยไม่เขียนพาร์ทิชัน ถ้าเห็น `STOP` ให้หยุดและเก็บข้อความนั้นไว้ อย่าข้ามการตรวจ
+2. ตรวจค่า SHA-256 ของไฟล์กับ `ZIP-SHA256SUMS` ในชุดทดสอบ แล้วเปิด OrangeFox เลือก ZIP ที่ลงท้ายด้วย `Check.zip` แยกไฟล์เดียว ตัวตรวจจะอ่านข้อมูลเครื่องและจำลองการเปลี่ยนเคอร์เนลใน RAM โดยไม่เขียนพาร์ทิชัน ถ้าเห็น `STOP` ให้หยุดและเก็บข้อความนั้นไว้ อย่าข้ามการตรวจ
 3. `CHECK PASSED` ยืนยันเฉพาะเงื่อนไขการติดตั้ง หากต้องการทดสอบบนเครื่องสำรองและยอมรับความเสี่ยง ให้เลือก `Install-Inactive.zip` แยกต่างหากในสภาพแวดล้อมทดสอบ โปรแกรมจะแสดงสล็อตปัจจุบันและปลายทางก่อนเขียนเฉพาะ `boot` ของอีกสล็อต ไม่สลับสล็อตให้และไม่รีบูต การบูตตามปกติจึงยังใช้เคอร์เนลเดิม
 4. หากต้องการย้อนกลับ ให้เข้า OrangeFox จากสล็อตเดิมก่อน จากนั้นเลือก `Restore-Inactive.zip` รุ่นเดียวกัน โปรแกรมจะตรวจและคืนไฟล์สำรองของอีกสล็อต ห้ามล้างข้อมูลหรือลบโฟลเดอร์สำรอง ไม่ต้องแฟลชไฟล์ดิบ ไม่ต้อง Wipe และไม่ต้องแก้ `vbmeta`
 
@@ -31,7 +31,7 @@ Use only the matching alpha.3 tooling. The archived alpha.2 release and its roll
 | **Install-Inactive.zip** | Saves the full inactive boot partition and verifies the backup, replaces its kernel, then reads back every byte. A write or readback error triggers a rollback attempt. |
 | **Restore-Inactive.zip** | From the original slot, verifies the original boot, current recovery and vendor pair against the backup before restoring the inactive boot. Refuses unrelated changes. |
 
-When running on A, the only boot target is `boot_b` and the backup is `/data/spes-alpha3-boot_b/`. On B, these become `boot_a` and `/data/spes-alpha3-boot_a/`. Keep the private folder with both `boot.img` and `state.bin`. The installer will never replace an existing backup. A power loss during a write can still leave the target unusable.
+When running on A, the only boot target is `boot_b` and the backup is `/data/spes-alpha4-boot_b/`. On B, these become `boot_a` and `/data/spes-alpha4-boot_a/`. Keep the private folder with both `boot.img` and `state.bin`. The installer will never replace an existing backup. A power loss during a write can still leave the target unusable.
 
 ## Eligibility
 

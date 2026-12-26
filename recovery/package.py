@@ -16,7 +16,7 @@ def checksum(path):
 
 
 def package(mode, output):
-    name = 'spes-spesn-6.18-alpha.3-OrangeFox-' + MODES[mode] + '.zip'
+    name = 'spes-spesn-6.18-alpha.4-OrangeFox-' + MODES[mode] + '.zip'
     out = Path(output, name)
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, 'w') as z:

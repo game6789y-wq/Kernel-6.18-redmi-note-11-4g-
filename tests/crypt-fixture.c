@@ -8,7 +8,10 @@
 #include <openssl/evp.h>
 #include "crypt-fixture.h"
 
-enum { SECTOR = 512, SECTORS = (256 << 20) / SECTOR };
+#ifndef FIXTURE_SECTOR
+#define FIXTURE_SECTOR 512
+#endif
+enum { SECTOR = FIXTURE_SECTOR, SECTORS = (256 << 20) / SECTOR };
 
 static int transform(EVP_CIPHER_CTX *ctx, const unsigned char *key, int encrypt)
 {
@@ -17,7 +20,7 @@ static int transform(EVP_CIPHER_CTX *ctx, const unsigned char *key, int encrypt)
     if (!EVP_CipherInit_ex(ctx, EVP_aes_256_xts(), NULL, key, NULL, encrypt))
         return 0;
     for (uint64_t sector = 0; sector < SECTORS; ++sector) {
-        // dm-crypt plain64 uses a little-endian sector number at offset zero.
+        // Each synthetic mapping numbers its data units from zero.
         uint64_t iv[2] = { htole64(sector), 0 };
         int n, tail;
         if (fread(in, 1, SECTOR, stdin) != SECTOR ||

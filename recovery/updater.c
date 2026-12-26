@@ -251,7 +251,7 @@ static int identify(void)
 #endif
 	long charge = strtol(s, &end, 10);
 	if (*end || charge < 50 || charge > 100) stop("Need a valid battery reading of at least 50%.");
-	snprintf(backup_dir, sizeof(backup_dir), DATA "/spes-alpha3-boot_%c", target);
+	snprintf(backup_dir, sizeof(backup_dir), DATA "/spes-alpha4-boot_%c", target);
 	return variant;
 }
 
@@ -531,7 +531,7 @@ int main(int argc, char **argv)
 	if (*end || channel < 1 || channel > 65535 || fcntl(channel, F_GETFD) == -1) return 2;
 	ui = channel;
 	if (mode != CHECK && mode != INSTALL && mode != RESTORE) return 2;
-	say("Redmi Note 11 spes/spesn - Linux 6.18 alpha.3 - %s", names[mode]);
+	say("Redmi Note 11 spes/spesn - Linux 6.18 alpha.4 - %s", names[mode]);
 	say("Experimental. Android boot unverified. No automatic slot switch.");
 	record.variant = identify();
 	byte *kernel = payload(argv[3]);
