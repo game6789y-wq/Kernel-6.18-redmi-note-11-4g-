@@ -1,17 +1,29 @@
 # Linux 6.18 for Redmi Note 11 4G
 
-**English** · [ภาษาไทย](docs/README.th.md) · [OrangeFox guide](docs/OrangeFox.md) · [Build guide](docs/building.md) · [Test details](docs/testing.md)
+**English** · [ภาษาไทย](docs/README.th.md) · [OrangeFox development guide](docs/OrangeFox.md) · [Build guide](docs/building.md) · [Test details](docs/testing.md)
 
 [![Build and test on main](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/workflows/spes.yml/badge.svg?branch=main)](https://github.com/game6789y-wq/Kernel-6.18-redmi-note-11-4g-/actions/workflows/spes.yml)
 
 An experimental ARM64 port of Linux 6.18 for the Xiaomi Redmi Note 11 4G (`spes`, Qualcomm SM6225).
 
-## OrangeFox downloads · [v6.18.0-spes-alpha.2][release]
+## Development build · alpha.3
+
+One kernel carries [three board trees](docs/kernel.md). The kernel and OrangeFox match the power chips and NFC wiring before selecting a tree. Ambiguous layouts are rejected.
+
+| Board ID | Device | Hardware |
+| --- | --- | --- |
+| `0x20022` | spes | MAX77729 |
+| `0x40022` | spes | SM5602 |
+| `0x30022` | spesn | SM5602 and ST21NFC |
+
+Read the [development guide](docs/OrangeFox.md#board-selection) for the checks and limits. Android boot, battery reporting, charging and NFC operation remain unverified on phones. The installer refuses a target boot image with an AVB footer.
+
+## Previous OrangeFox release · [v6.18.0-spes-alpha.2][release]
 
 > [!WARNING]
 > **Test devices only.** This pre-release targets non-NFC `spes` with the SM5602 fuel gauge and board ID `0x40022`. It excludes `spesn` and other board IDs. Android and OrangeFox boot remain unverified on hardware. Switching to the modified slot could leave that slot unable to boot Android or recovery.
 
-**Start with [Check.zip][check] alone.** The [device requirements](docs/OrangeFox.md#eligibility) include an unlocked bootloader, at least 50% battery and 192 MiB free on the mounted `/data` partition. Verify each download against [SHA256SUMS][sums]. Run one ZIP at a time in OrangeFox with automatic recovery reinstallation off.
+**Start with [Check.zip][check] alone.** The [alpha.2 device requirements][release] include an unlocked bootloader, at least 50% battery and 192 MiB free on the mounted `/data` partition. Verify each download against [SHA256SUMS][sums]. Run one ZIP at a time in OrangeFox with automatic recovery reinstallation off.
 
 | Download | What it does |
 | --- | --- |
@@ -22,7 +34,7 @@ An experimental ARM64 port of Linux 6.18 for the Xiaomi Redmi Note 11 4G (`spes`
 - **`STOP`** — Stay on the original slot. Save the message and ROM version for troubleshooting.
 - **`CHECK PASSED`** — The boot image could be rebuilt in memory. Before testing the installer, back up both slots and personal data off the phone and verify you can return to the original slot from a computer.
 
-The installer leaves the current slot selected and does not reboot. If you start on A, it writes only `boot_b` and saves the backup in `/data/spes-alpha2-boot_b/`. Keep `boot.img` and `state.bin` together. [See the A/B examples and restore instructions](docs/OrangeFox.md).
+The installer leaves the current slot selected and does not reboot. If you start on A, it writes only `boot_b` and saves the backup in `/data/spes-alpha2-boot_b/`. Keep `boot.img` and `state.bin` together. [See the alpha.2 restore instructions][release].
 
 ## What passed in alpha.2?
 
@@ -38,7 +50,7 @@ No Android ROM has been validated on a phone. Display, touch, storage, charging 
 
 | Profile | What the job checks | Artifact contents |
 | --- | --- | --- |
-| `kernel` | Checks the SM5602 DTB, then boots the built kernel with a read-only virtual SCSI disk in QEMU | Kernel, DTB, config, patched sources and checksums under `release/` |
+| `kernel` | Checks the three DTBs, then boots the built kernel with a read-only virtual SCSI disk in QEMU | Kernel, DTB, config, patched sources and checksums under `release/` |
 | `diagnostic-only` | Boots a small RAM-based test and checks v2 and v3 image contents | [Diagnostic images and checksums](docs/diagnostic.md), logs and config |
 | `io-check` | Checks UFS and USB driver symbols and device-tree links, then boots without a disk | Logs and config |
 | `graphics-check` | Checks the Adreno 610, display controller and panel definitions, then boots in QEMU | Logs and config |

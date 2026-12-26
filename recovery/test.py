@@ -11,11 +11,11 @@ import subprocess
 import sys
 import tempfile
 import zipfile
-from fixture import fdt
+from fixture import VARIANTS, fdt
 from package import BINARY, MODES
 
 M = 1024 * 1024
-board = fdt()
+board = fdt(root_id=0, dual=True)
 here = Path.cwd()
 zipdir = Path(sys.argv[1]).resolve()
 image = (here / 'Image.gz').read_bytes()
@@ -35,13 +35,14 @@ def digest(file):
     with open(file, 'rb') as f:
         return hashlib.file_digest(f, 'sha256').digest()
 
-def prepare(current):
-    global slot, other, dest, active, original, back
+def prepare(current, variant=0x40022):
+    global slot, other, dest, active, original, back, board
+    board = fdt(variant, root_id=0, dual=True)
     slot = current
     other = 'b' if slot == 'a' else 'a'
     dest = Path('blocks/boot_' + other)
     active = Path('blocks/boot_' + slot)
-    back = Path('data/spes-alpha2-boot_' + other)
+    back = Path('data/spes-alpha3-boot_' + other)
     for name in ('blocks', 'data', 'info'):
         Path(name).mkdir()
     state = {'getprop-ro.product.device': 'spes', 'getprop-ro.boot.slot_suffix': '_' + slot,
@@ -50,6 +51,8 @@ def prepare(current):
              'bootctl-get-active-boot-slot': str(int(slot == 'b')), 'bootctl-get-number-slots': '2',
              'bootctl-is-slot-marked-successful' + str(int(slot == 'b')): '1',
              'bootctl-get-snapshot-merge-status': 'none', 'capacity': '88'}
+    if variant == 0x30022:
+        state['getprop-ro.product.device'] = 'spesn'
     for k, v in state.items():
         Path('info', k).write_text(v+'\n')
     Path('live.dtb').write_bytes(board)
@@ -86,6 +89,7 @@ def run(mode, expect, failure=False, archive=None):
     if p.returncode != int(failure) or expect not in p.stdout:
         raise RuntimeError((mode, expect, p.returncode, p.stdout, p.stderr))
     print('PASS', mode, expect)
+    return p.stdout
 
 def rejected(path, offset, data, message):
     with open(path, 'rb') as f:
@@ -121,14 +125,28 @@ def check_staged():
         assert Path('unpack/ramdisk').read_bytes() == ram
     print('PASS kernel, unchanged ramdisk/header, verified backup and all non-target partitions')
 
-def exercise(current):
-    prepare(current)
-    run('CHECK', 'CHECK PASSED')
+def exercise(current, variant):
+    print(f'Exercise {variant:#x}, slot {current}')
+    prepare(current, variant)
+    assert f'({variant:#x})' in run('CHECK', 'CHECK PASSED')
+    live = Path('live.dtb')
+    product = Path('info/getprop-ro.product.device')
+    if variant == 0x30022:
+        product.write_text('spes\n')
+        run('CHECK', 'spesn SM5602 NFC')
+        product.write_text('spesn\n')
     assert not list(Path('data').iterdir())
     unchanged()
-    if current == 'a':
-        rejected('live.dtb', 0, fdt(0x20022), '0x40022')
-        rejected('live.dtb', 0, fdt(0x30022), '0x40022')
+    if current == 'a' and variant == 0x40022:
+        for wrong in [fdt(0x50022), fdt(conflict=True), fdt(root_id=0x20022),
+                      fdt(0x30022, nfc=False), fdt(0x20022, nfc=True)]:
+            live.write_bytes(wrong)
+            run('INSTALL', 'conflicting Redmi', True)
+            assert not back.exists()
+        live.write_bytes(board)
+        product.write_text('spesn\n')
+        run('INSTALL', 'conflicts with non-NFC', True)
+        product.write_text('spes\n')
         rejected('info/getprop-ro.product.device', 0, b'bad!', 'Only Redmi')
         rejected('info/getprop-ro.boot.flash.locked', 0, b'1', 'unlocked')
         rejected('info/getprop-ro.boot.slot_suffix', 0, b'_c', 'suffix missing')
@@ -138,7 +156,8 @@ def exercise(current):
         rejected('info/capacity', 0, b'14', '50%')
         rejected(dest, 40, b'\x04', 'v3 gzip')
         rejected(dest, 8, b'\xff'*4, 'v3 gzip')
-        rejected(dest, 128*M-64, b'AVBf', 'signature')
+        rejected(dest, 128*M-64, b'AVBf', 'AVB footer')
+        rejected(dest, 128*M-8, b'X', 'extra data')
         rejected('blocks/vendor_boot_a', 8, b'\x04', 'vendor_boot header')
         rejected('blocks/vendor_boot_b', 120, b'X', 'images differ')
         rejected('blocks/dtbo_b', 150, b'X', 'images differ')
@@ -156,6 +175,11 @@ def exercise(current):
     run('INSTALL', 'Staged only')
     check_staged()
     run('INSTALL', 'Existing or inaccessible backup', True)
+    if variant != 0x30022:
+        foreign = 0x40022 if variant == 0x20022 else 0x20022
+        live.write_bytes(fdt(foreign))
+        run('RESTORE', 'different board', True)
+        live.write_bytes(board)
     put(back/'state.bin', b'\0'*32)
     run('RESTORE', 'images have changed', True)
     put(back/'state.bin', original[active])
@@ -171,7 +195,8 @@ def make_vm_disk():
     folder = here / 'ram'
     folder.mkdir(exist_ok=True)
     (folder / 'sys/firmware').mkdir(parents=True, exist_ok=True)
-    (folder / 'sys/firmware/fdt').write_bytes(board)
+    for index, variant in enumerate(VARIANTS):
+        (folder / f'board-{index}').write_bytes(fdt(variant, root_id=0, dual=True))
     (folder / 'sys/class/power_supply/battery').mkdir(parents=True, exist_ok=True)
     (folder / 'sys/class/power_supply/battery/capacity').write_text('88\n')
     for mode, path in archives.items():
@@ -209,10 +234,11 @@ if '--vm' in sys.argv:
     make_vm_disk()
     sys.exit(0)
 
-for current in ('a', 'b'):
-    with tempfile.TemporaryDirectory() as d:
-        try:
-            os.chdir(d)
-            exercise(current)
-        finally:
-            os.chdir(here)
+for variant in VARIANTS:
+    for current in ('a', 'b'):
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                os.chdir(d)
+                exercise(current, variant)
+            finally:
+                os.chdir(here)

@@ -37,9 +37,27 @@ static char running, target;
 static char backup_dir[96];
 static int wrote;
 
-extern const byte board_start[], board_end[];
-__asm__(".pushsection .rodata\n.balign 8\n.global board_start,board_end\n"
-	"board_start:\n.incbin \"board.dtb\"\nboard_end:\n.popsection\n");
+/* Each tree is independently aligned for libfdt and checked against the
+ * digest of the matching DTB from the kernel build. */
+#define EMBED(name, file) \
+	extern const byte name##_start[], name##_end[]; \
+	__asm__(".pushsection .rodata\n.balign 8\n.global " #name "_start," #name "_end\n" \
+		#name "_start:\n.incbin \"" file "\"\n" #name "_end:\n.popsection\n")
+
+EMBED(max_dt, "sm6225-xiaomi-spes-max77729.dtb");
+EMBED(sm_dt, "sm6225-xiaomi-spes-sm5602.dtb");
+EMBED(nfc_dt, "sm6225-xiaomi-spesn.dtb");
+
+static const struct {
+	int variant;
+	const char *name;
+	const byte *start, *end;
+	Digest digest;
+} boards[] = {
+	{SPES_MAX77729, "spes MAX77729", max_dt_start, max_dt_end, MAX_SHA},
+	{SPES_SM5602, "spes SM5602", sm_dt_start, sm_dt_end, SM_SHA},
+	{SPESN_SM5602, "spesn SM5602 NFC", nfc_dt_start, nfc_dt_end, NFC_SHA},
+};
 
 static void say(const char *fmt, ...)
 {
@@ -178,18 +196,19 @@ static void slots(void)
 	if (strcmp(s, "1")) stop("Running slot has not booted successfully.");
 }
 
-static void identify(void)
+static int identify(void)
 {
 	char s[96], *end;
 	query("getprop", "ro.product.device", NULL, s);
-	if (strcmp(s, "spes")) stop("Only Redmi Note 11 4G spes without NFC is supported.");
+	int named_nfc = !strcmp(s, "spesn");
+	if (!named_nfc && strcmp(s, "spes")) stop("Only Redmi Note 11 4G spes/spesn is supported.");
 	query("getprop", "ro.boot.slot_suffix", NULL, s);
 	if (strcmp(s, "_a") && strcmp(s, "_b")) stop("A/B slot suffix missing.");
 	running = s[1];
 	target = running == 'a' ? 'b' : 'a';
 	say("Running slot %c. Only boot_%c is a candidate.", running, target);
 	int f = open(LIVE, O_RDONLY | O_CLOEXEC);
-	if (f < 0) stop("Live firmware DTB unavailable. Cannot verify SM5602.");
+	if (f < 0) stop("Live firmware DTB unavailable. Cannot verify board.");
 	byte *src = alloc(2 * MIB), *out = alloc(SPES_FDT_MAX);
 	load(f, src, 40);
 	uint32_t n = be32(src + 4);
@@ -200,14 +219,26 @@ static void identify(void)
 	int len;
 	const fdt32_t *board = fdt_getprop(src, 0, "qcom,board-id", &len);
 	if (board && len >= 4) say("Firmware board ID 0x%x", fdt32_to_cpu(board[0]));
-	if (!spes_board(src)) stop("Requires SM6225 board 0x40022 and SM5602 fuel gauge.");
-	if (!match(hash(board_start, board_end - board_start), (Digest)DTB_SHA))
+	int variant = spes_board(src);
+	size_t i;
+	for (i = 0; i < sizeof(boards) / sizeof(boards[0]); i++)
+		if (boards[i].variant == variant)
+			break;
+	if (!variant || i == sizeof(boards) / sizeof(boards[0]))
+		stop("Unknown or conflicting Redmi Note 11 board, gauge or NFC topology.");
+	/* Unified ROMs can report spes on either device. Reject an explicit
+	 * NFC product name on hardware that does not have the NFC controller. */
+	if (named_nfc && variant != SPESN_SM5602)
+		stop("Product name spesn conflicts with non-NFC hardware.");
+	say("Board matched: %s (%#x)", boards[i].name, variant);
+	const byte *tree = boards[i].start;
+	if (!match(hash(tree, boards[i].end - tree), boards[i].digest))
 		stop("Embedded board checksum mismatch.");
-	if (spes_handoff(src, board_start, out, SPES_FDT_MAX))
-		stop("Live RAM, reserved memory or initrd cannot be imported.");
+	if (spes_handoff(src, tree, out, SPES_FDT_MAX))
+		stop("Board mismatch or unsupported RAM, reserved memory or initrd.");
 	free(src);
 	free(out);
-	say("SM5602 and live device tree handoff passed.");
+	say("Live device tree handoff passed.");
 	query("getprop", "ro.boot.verifiedbootstate", NULL, s);
 	if (strcmp(s, "orange")) stop("An already unlocked device is required.");
 	query("getprop", "ro.boot.flash.locked", NULL, s);
@@ -220,7 +251,8 @@ static void identify(void)
 #endif
 	long charge = strtol(s, &end, 10);
 	if (*end || charge < 50 || charge > 100) stop("Need a valid battery reading of at least 50%.");
-	snprintf(backup_dir, sizeof(backup_dir), DATA "/spes-alpha2-boot_%c", target);
+	snprintf(backup_dir, sizeof(backup_dir), DATA "/spes-alpha3-boot_%c", target);
+	return variant;
 }
 
 static int partition(const char *base, char slot, uint64_t want, int writable)
@@ -300,6 +332,8 @@ static const byte *ramdisk(const byte *boot, int destination)
 	    k < MIB || r < 8 || used > BOOT || !memchr(boot + 44, 0, 1536) ||
 	    memcmp(boot + PAGE, "\x1f\x8b\x08", 3) || !ramdisk_type(boot + start))
 		stop("Unsupported boot image. Need a v3 gzip kernel and intact ramdisk.");
+	if (destination && !memcmp(boot + BOOT - 64, "AVBf", 4))
+		stop("AVB footer on inactive boot. Kept intact. This installer cannot stage it.");
 	if (destination && (!zeros(boot + 1580, PAGE - 1580) ||
 	    !zeros(boot + PAGE + k, start - PAGE - k) ||
 	    !zeros(boot + start + r, BOOT - start - r)))
@@ -376,6 +410,7 @@ static byte *repack(const byte *old, const byte *image, uint32_t os)
  * recovery and the stock vendor pair. Never overwrite an existing backup. */
 struct record {
 	Digest current, vendor, overlay, original, replacement;
+	uint32_t variant;
 };
 
 static int open_data(void)
@@ -489,16 +524,16 @@ static void commit_boot(byte *before, byte *next)
 int main(int argc, char **argv)
 {
 	char *end;
-	struct record record, saved;
+	struct record record = {0}, saved;
 	struct stat st;
 	if (argc != 4 || strcmp(argv[1], "3")) return 2;
 	long channel = strtol(argv[2], &end, 10);
 	if (*end || channel < 1 || channel > 65535 || fcntl(channel, F_GETFD) == -1) return 2;
 	ui = channel;
 	if (mode != CHECK && mode != INSTALL && mode != RESTORE) return 2;
-	say("Redmi Note 11 spes - Linux 6.18 alpha.2 - %s", names[mode]);
+	say("Redmi Note 11 spes/spesn - Linux 6.18 alpha.3 - %s", names[mode]);
 	say("Experimental. Android boot unverified. No automatic slot switch.");
-	identify();
+	record.variant = identify();
 	byte *kernel = payload(argv[3]);
 	record.vendor = same_pair("vendor_boot", VENDOR, vendor_check);
 	record.overlay = same_pair("dtbo", OVERLAY, overlay_check);
@@ -539,6 +574,8 @@ int main(int argc, char **argv)
 		commit_boot(old, next);
 		say("Staged only. Keep the original slot and an off-device backup.");
 	} else {
+		if (saved.variant != record.variant)
+			stop("Backup belongs to a different board.");
 		if (memcmp(&saved, &record, sizeof(saved)))
 			stop("Backup, current boot or vendor images have changed.");
 		if (!memcmp(now, old, BOOT)) {

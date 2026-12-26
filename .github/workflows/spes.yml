@@ -39,6 +39,30 @@ jobs:
           path: linux-6.18/probe/
           if-no-files-found: error
 
+      - name: Build and exercise the three-board recovery packages
+        if: matrix.profile == 'kernel'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dpkg --add-architecture arm64
+          apt-get update
+          apt-get install -y --no-install-recommends libssl-dev:arm64
+          bash recovery/build.sh linux-6.18/probe/release packages
+          cd packages
+          sha256sum *.zip OrangeFox.md > ZIP-SHA256SUMS
+          sha256sum -c --strict ZIP-SHA256SUMS
+      - name: Save tested development ZIPs
+        if: matrix.profile == 'kernel'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spes-spesn-alpha3-orangefox-tests
+          path: |
+            packages/*.zip
+            packages/OrangeFox.md
+            packages/ZIP-SHA256SUMS
+          compression-level: 0
+          if-no-files-found: error
+
   orangefox:
     name: Verify and exercise OrangeFox packages
     if: github.repository == 'game6789y-wq/Kernel-6.18-redmi-note-11-4g-' && github.ref == 'refs/heads/release/v6.18.0-spes-alpha.2'

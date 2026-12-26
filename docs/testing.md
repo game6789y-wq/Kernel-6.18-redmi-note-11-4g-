@@ -28,6 +28,14 @@ Read the [camera, audio and cellular guide](phone.md) for the V4L2, ALSA, QRTR a
 
 The target device tree must declare `xiaomi,spes` and `qcom,sm6225`. The board uses the SM6225 global clock controller (GCC), TLMM pin control, RPM clocks over GLINK, PM6125 regulators and the APCS mailbox. [Kernel configuration checks](../scripts/configure.sh) ensure the required drivers survive `olddefconfig`. The diagnostic command line keeps unused regulators enabled while some consumers are missing.
 
+### Board selection in alpha.3
+
+Only the `kernel` profile builds the [three board DTBs](kernel.md) and embeds them in one Image. The other four profiles keep the SM5602 reference tree. The shared [selector](../board/boot/spes-fdt.h) checks the SoC list, board ID, I2C bus and chip addresses, touch controller, UFS and NFC wiring. A zero root board ID can occur when a bootloader merges an overlay. In that case the complete hardware layout must still match. Neither the device name nor the overlay index is sufficient.
+
+[Host tests](../tests/boards.py) use synthetic firmware inputs and all three compiled destination trees. They exercise two RAM banks, reserved regions and initrd handoff. Each of the six cross-board combinations must fail. Missing touch data, an unknown SoC, an unexpected charge-pump bus or conflicting gauge and NFC identities must also fail.
+
+[Recovery tests](../recovery/test.py) exercise both slots for each board on regular files. A second test in QEMU uses the packaged ARM64 programs, simulated live trees for all three boards and a virtual GPT disk. This establishes the selection and rollback behavior. It cannot verify a physical fuel gauge, charging controller, NFC service or Android boot.
+
 ### Diagnostic images
 
 The [packaging scripts](../scripts/package.sh) unpack the v2 image and [v3 image pair](../scripts/package-v3.sh) and compare the kernel, ramdisk and DTB with the build outputs. QEMU boots the extracted kernel and ramdisk. The test checks the image contents without running the Xiaomi bootloader.

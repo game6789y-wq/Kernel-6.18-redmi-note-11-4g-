@@ -54,7 +54,7 @@ After a successful build, open `linux-6.18/probe/qemu.log` and `linux-6.18/probe
 grep -E 'SPES PROBE|PASS |FAIL ' linux-6.18/probe/qemu.log
 ```
 
-The `kernel` profile places its compressed Image, DTB, config, complete patched source, build details and SHA-256 checksums in `linux-6.18/probe/release/`. It has no bundled ramdisk. Only `diagnostic-only` exports boot images. The `android-check` job tests a temporary v3 pair and keeps its layout report. Follow the [diagnostic archive guide](diagnostic.md) to check their hashes. The other profiles export logs and configuration. [Read the test guide](testing.md) for expected messages and remaining hardware work.
+The `kernel` profile places its compressed Image, all three DTBs, config, complete patched source, build details and SHA-256 checksums in `linux-6.18/probe/release/`. It has no bundled ramdisk. Only `diagnostic-only` exports boot images. The `android-check` job tests a temporary v3 pair and keeps its layout report. Follow the [diagnostic archive guide](diagnostic.md) to check their hashes. The other profiles export logs and configuration. [Read the test guide](testing.md) for expected messages and remaining hardware work.
 
 ## Test the touchscreen decoder only
 
@@ -85,4 +85,4 @@ In the Debian 13 build environment, enable arm64 packages with `dpkg --add-archi
 bash recovery/build.sh linux-6.18/probe/release orangefox-output
 ```
 
-The script uses the exact kernel, board file, libfdt and source archive from that build. It runs host tests on file-backed A/B fixtures and boots the same kernel in QEMU. A minimal recovery test program supplies a sample firmware DTB and property replies. It executes all three packaged arm64 binaries with real block-device calls on a disposable GPT disk. No phone is required. See the [OrangeFox guide](OrangeFox.md) for the release limits.
+The script uses the exact kernel, all three board files, libfdt and source archive from that build. It runs host tests on file-backed A/B fixtures and boots the same kernel in QEMU. Host tests cover both slots on each of the three board layouts. A minimal recovery test program supplies all three synthetic firmware trees and property replies. It executes all three packaged arm64 binaries with real block-device calls on a disposable GPT disk. No phone is required. See the [OrangeFox guide](OrangeFox.md) for the release limits.
