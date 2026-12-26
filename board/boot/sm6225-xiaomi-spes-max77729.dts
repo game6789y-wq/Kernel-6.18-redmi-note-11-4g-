@@ -10,9 +10,13 @@
 };
 
 &usb_dwc3 {
-	/* The inherited graph terminates at the absent RT1711H. */
 	dr_mode = "peripheral";
-	/delete-node/ ports;
+	/delete-property/ usb-role-switch;
+};
+
+&usb_dwc3_hs {
+	/* Only the HS endpoint terminates at the absent RT1711H. */
+	/delete-property/ remote-endpoint;
 };
 
 &tlmm {

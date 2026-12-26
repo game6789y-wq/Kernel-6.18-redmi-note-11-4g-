@@ -16,7 +16,7 @@ def checksum(path):
 
 
 def package(mode, output):
-    name = 'spes-SM5602-6.18-alpha.2-OrangeFox-' + MODES[mode] + '.zip'
+    name = 'spes-spesn-6.18-alpha.3-OrangeFox-' + MODES[mode] + '.zip'
     out = Path(output, name)
     out.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(out, 'w') as z:
@@ -49,7 +49,10 @@ if __name__ == '__main__':
     if sys.argv[1] == 'header':
         with open('payload.h', 'w') as f:
             f.write(f'#define IMAGE_SIZE {Path("Image.gz").stat().st_size}u\n')
-            for path, define in [('Image.gz', 'IMAGE_SHA'), ('board.dtb', 'DTB_SHA')]:
+            for path, define in [('Image.gz', 'IMAGE_SHA'),
+                                 ('sm6225-xiaomi-spes-max77729.dtb', 'MAX_SHA'),
+                                 ('sm6225-xiaomi-spes-sm5602.dtb', 'SM_SHA'),
+                                 ('sm6225-xiaomi-spesn.dtb', 'NFC_SHA')]:
                 values = ','.join(map(str, checksum(path)))
                 f.write('#define ' + define + ' {{' + values + '}}\n')
     else:

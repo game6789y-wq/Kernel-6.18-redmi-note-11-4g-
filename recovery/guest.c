@@ -78,11 +78,18 @@ int main(int argc, char **argv)
 		snprintf(part, sizeof(part), "/dev/block/by-name/%s", names[i]);
 		TRY(!symlink(dev, part));
 	}
-	run("/CHECK", "/CHECK.zip");
-	TRY(access("/data/spes-alpha2-boot_b", F_OK) < 0 && errno == ENOENT);
+	/* All three unified hardware layouts share the same mock product name. */
+	for (int i = 0; i < 3; i++) {
+		char tree[24];
+		snprintf(tree, sizeof(tree), "/board-%d", i);
+		TRY(!symlink(tree, "/sys/firmware/fdt"));
+		run("/CHECK", "/CHECK.zip");
+		if (i < 2) TRY(!unlink("/sys/firmware/fdt"));
+	}
+	TRY(access("/data/spes-alpha3-boot_b", F_OK) < 0 && errno == ENOENT);
 	run("/INSTALL", "/INSTALL.zip");
 	struct stat saved;
-	TRY(!stat("/data/spes-alpha2-boot_b/boot.img", &saved) && saved.st_size == 134217728);
+	TRY(!stat("/data/spes-alpha3-boot_b/boot.img", &saved) && saved.st_size == 134217728);
 	int zip = open("/INSTALL.zip", O_RDONLY);
 	int dst = open("/dev/sda2", O_RDONLY);
 	unsigned char hdr[4096], payload[65536], block[65536];
