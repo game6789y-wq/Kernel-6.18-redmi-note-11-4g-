@@ -99,7 +99,7 @@ if [[ $PROFILE == android-check ]]; then
  cmdline+=' vivid.node_types=1 vivid.num_inputs=1'
 fi
 if [[ $PROFILE == kernel ]]; then
- suffix=alpha.2
+ suffix=alpha.3
 else
  scripts/config --set-str CMDLINE "$cmdline" -e CMDLINE_FORCE
 fi

@@ -24,7 +24,11 @@ if [[ $PROFILE == kernel ]]; then
  export KBUILD_BUILD_USER=spes KBUILD_BUILD_HOST=arm64 KBUILD_BUILD_VERSION=1
 fi
 bash "$root/scripts/configure.sh"
-make qcom/sm6225-xiaomi-spes-sm5602.dtb
+boards=(qcom/sm6225-xiaomi-spes-sm5602.dtb)
+if [[ $PROFILE == kernel ]]; then
+ boards+=(qcom/sm6225-xiaomi-spes-max77729.dtb qcom/sm6225-xiaomi-spesn.dtb)
+fi
+make "${boards[@]}"
 make -j"$(nproc)" Image.gz
 
 if [[ $PROFILE == diagnostic-only ]]; then

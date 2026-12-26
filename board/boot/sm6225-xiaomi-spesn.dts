@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* The NFC variant shares the SM5602 power path and touch controller. */
+#include "sm6225-xiaomi-spes-sm5602.dts"
+
+/ {
+	model = "Xiaomi Redmi Note 11 NFC (SM5602)";
+	compatible = "xiaomi,spesn", "xiaomi,spes", "qcom,sm6225";
+	qcom,board-id = <0x30022 0>;
+};
+
+/* SE4 is wired to the NFC bus on this board. */
+&uart4 {
+	status = "disabled";
+};
+
+&i2c4 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	nfc@8 {
+		compatible = "st,st21nfc";
+		reg = <0x08>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <70 IRQ_TYPE_NONE>;
+		st,reset-gpios = <&tlmm 69 GPIO_ACTIVE_HIGH>;
+		st,irq-gpios = <&tlmm 70 GPIO_ACTIVE_HIGH>;
+		st,clkreq-gpios = <&tlmm 71 GPIO_ACTIVE_HIGH>;
+	};
+};

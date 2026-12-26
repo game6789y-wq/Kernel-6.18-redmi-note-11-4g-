@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Shared display, touch, storage and radios. The Maxim board has different
+ * power hardware, including a different device on I2C address 0x66. */
+#include "sm6225-xiaomi-spes-sm5602.dts"
+
+/ {
+	model = "Xiaomi Redmi Note 11 (MAX77729)";
+	qcom,board-id = <0x20022 0>;
+	/delete-node/ charger-policy;
+};
+
+&usb_dwc3 {
+	/* The inherited graph terminates at the absent RT1711H. */
+	dr_mode = "peripheral";
+	/delete-node/ ports;
+};
+
+&tlmm {
+	/delete-node/ rt1711h-int-n-state;
+	/delete-node/ bq2589x-int-default-state;
+	/delete-node/ bq2589x-usb-switch-default-state;
+};
+
+&i2c1 {
+	/delete-node/ rt1711h@4e;
+	/delete-node/ bq25890@6a;
+	/delete-node/ sm5602@71;
+	/delete-node/ sc8551-charger@66;
+
+	max77729@66 {
+		compatible = "maxim,max77729";
+		reg = <0x66>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <105 IRQ_TYPE_LEVEL_LOW>;
+	};
+
+	/* Leave the charge pump off pending validation of the power policy. */
+	sc8551-charger@65 {
+		compatible = "sc,sc8551-standalone";
+		reg = <0x65>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <84 IRQ_TYPE_EDGE_FALLING>;
+		status = "disabled";
+	};
+};

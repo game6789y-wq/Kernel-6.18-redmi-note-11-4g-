@@ -3,20 +3,39 @@
 set -euo pipefail
 root=$(realpath "$(dirname "$0")/..")
 version=$(make -s kernelrelease)
-test "$version" = 6.18.0-spes-alpha.2
+test "$version" = 6.18.0-spes-alpha.3
 grep -qx 'CONFIG_INITRAMFS_SOURCE=""' .config
 grep -qx 'CONFIG_CMDLINE=""' .config
 if grep -E '^CONFIG_(CMDLINE_FORCE|MAC80211_HWSIM|BT_HCIVHCI|SND_ALOOP|VIDEO_VIVID|DUMMY|SECURITY_SELINUX_DEVELOP)=[ym]' .config; then
  echo 'Test device, forced boot arguments or permissive development setting found' >&2
  exit 1
 fi
-dtb=arch/arm64/boot/dts/qcom/sm6225-xiaomi-spes-sm5602.dtb
+dtbs=(arch/arm64/boot/dts/qcom/sm6225-xiaomi-{spes-max77729,spes-sm5602,spesn}.dtb)
+dtb=${dtbs[1]}
 test "$(fdtget "$dtb" / compatible)" = 'xiaomi,spes qcom,sm6225'
 test "$(fdtget "$dtb" / model)" = 'Xiaomi Redmi Note 11 (SM5602)'
 fdtlib=scripts/dtc/libfdt
 gcc -Wall -Werror -I"$fdtlib" -I"$root/board/boot" "$root/tests/test-handoff.c" \
  "$fdtlib"/{fdt,fdt_ro,fdt_rw,fdt_sw,fdt_wip,fdt_addresses,fdt_empty_tree,fdt_strerror}.c -o test-handoff
-./test-handoff "$dtb"
+python3 -B "$root/tests/boards.py" "${dtbs[@]}"
+bus=/soc@0/geniqup@4ac0000
+power=$bus/i2c@4a84000
+test "$(fdtget "${dtbs[0]}" "$power/max77729@66" compatible)" = maxim,max77729
+test "$(fdtget "${dtbs[0]}" "$power/sc8551-charger@65" status)" = disabled
+test "$(fdtget "${dtbs[0]}" /soc@0/usb@4ef8800/usb@4e00000 dr_mode)" = peripheral
+for node in /charger-policy "$power"/{sm5602@71,bq25890@6a,sc8551-charger@66,rt1711h@4e}; do
+ if fdtget -p "${dtbs[0]}" "$node" >/dev/null 2>&1; then
+  echo "Unexpected SM5602 power node on MAX77729 board: $node" >&2
+  exit 1
+ fi
+done
+test "$(fdtget "${dtbs[2]}" "$bus/i2c@4a90000" status)" = okay
+test "$(fdtget "${dtbs[2]}" "$bus/i2c@4a90000/nfc@8" compatible)" = st,st21nfc
+test "$(fdtget "${dtbs[2]}" "$bus/serial@4a90000" status)" = disabled
+for tree in "${dtbs[@]}"; do
+ test "$(fdtget "$tree" /soc@0/ufshc@4804000 status)" = okay
+ test "$(fdtget "$tree" "$bus/i2c@4a88000/touchscreen@38" compatible)" = focaltech,fts
+done
 mkdir probe
 source "$root/tests/io-nodes.sh"
 source "$root/tests/graphics-nodes.sh"
@@ -26,22 +45,24 @@ grep -E ' [tT] spes_fts_probe$' verify-symbols.txt | tee -a probe/symbols.txt
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp arch/arm64/boot/Image.gz "$dtb" probe/
+cp arch/arm64/boot/Image.gz "${dtbs[@]}" probe/
 gzip -dc probe/Image.gz > "$work/Image"
 cmp "$work/Image" arch/arm64/boot/Image
 scripts/extract-ikconfig "$work/Image" > probe/kernel.config
 cmp probe/kernel.config .config
-python3 - "$work/Image" "$dtb" <<'PY'
+python3 - "$work/Image" "${dtbs[@]}" <<'PY'
 import sys
 with open(sys.argv[1], "rb") as f:
     f.seek(56)
     if f.read(4) != b"ARM\x64":
         raise SystemExit("Bad arm64 Image magic")
     f.seek(0)
-    with open(sys.argv[2], "rb") as dt:
-        if dt.read() not in f.read():
-            raise SystemExit("Missing SM5602 DTB in arm64 Image")
-print("PASS release kernel contains the tested SM5602 DTB")
+    image = f.read()
+    for name in sys.argv[2:]:
+        with open(name, "rb") as dt:
+            if dt.read() not in image:
+                raise SystemExit(f"Missing {name} in arm64 Image")
+        print("PASS release kernel contains", name)
 PY
 
 # Exercise the actual compressed release payload with an external RAM disk
@@ -69,18 +90,16 @@ grep -F 'PASS read-only ext4 on GPT /dev/sda1 via virtio-scsi' probe/qemu.log
 if grep -E 'Kernel panic|Oops:|FAIL ' probe/qemu.log; then exit 1; fi
 
 # No ramdisk, boot image, vendor firmware or unchecked driver variants.
-fdtlib=scripts/dtc/libfdt
-gcc -Wall -Werror -I"$fdtlib" -I"$root/board/boot" "$root/tests/test-handoff.c" \
- "$fdtlib"/{fdt,fdt_ro,fdt_rw,fdt_sw,fdt_wip,fdt_addresses,fdt_empty_tree,fdt_strerror}.c -o test-handoff
-./test-handoff "$dtb"
 mkdir probe/release
-cp probe/{Image.gz,kernel.config,sm6225-xiaomi-spes-sm5602.dtb} probe/release/
+cp probe/{Image.gz,kernel.config} "${dtbs[@]}" probe/release/
 cp "$root/docs/kernel.md" probe/release/README.md
 mv "$root/spes-linux-source.tar.gz" probe/release/
 {
  echo "Kernel $version"
  echo "Source commit ${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD 2>/dev/null || echo local)}"
- echo "Board $(fdtget "$dtb" / model)"
+ for tree in "${dtbs[@]}"; do
+  echo "Board $(fdtget "$tree" / model) $(fdtget -t x "$tree" / qcom,board-id)"
+ done
  "${CROSS_COMPILE}gcc" --version | head -1
  grep -F "Linux version $version " probe/qemu.log
  grep -F 'PASS read-only ext4' probe/qemu.log
@@ -90,6 +109,6 @@ cd probe/release
 tar -tzf spes-linux-source.tar.gz > "$work/sources"
 grep -Fx linux-6.18/drivers/input/touchscreen/spes-fts.c "$work/sources"
 grep -Fx linux-6.18/COPYING "$work/sources"
-sha256sum Image.gz sm6225-xiaomi-spes-sm5602.dtb kernel.config spes-linux-source.tar.gz README.md build.txt > SHA256SUMS
+sha256sum Image.gz sm6225-xiaomi-{spes-max77729,spes-sm5602,spesn}.dtb kernel.config spes-linux-source.tar.gz README.md build.txt > SHA256SUMS
 sha256sum -c SHA256SUMS
 cat SHA256SUMS
